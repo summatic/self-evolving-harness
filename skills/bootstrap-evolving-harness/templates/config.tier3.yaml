@@ -1,0 +1,102 @@
+# ============================================================================
+# Tier 3 — NVIDIA GPU 서버 (예: RTX 4090/5090, A6000, 데이터센터 GPU)
+# 전략: 로컬 추론 + LoRA 학습 + 골든 세트 기반 모델 비교 파이프라인까지.
+#
+# ⚠️ 권고안입니다. `hermes config show`로 실제 키를 확인하고 옮겨 적으세요.
+#    nvidia-smi에 GPU가 보이고, 드라이버+CUDA가 맞는 것이 전제입니다.
+# ============================================================================
+profile: tier3-nvidia-gpu
+
+agent:
+  mode: resident_single
+  max_parallel_tasks: 4          # VRAM이 허락하는 만큼
+  background_workers: 2
+
+skills:
+  write_approval: true
+  auto_evolve: staging_only      # 학습 루프도 승격은 사람이
+  max_skill_lines: 300
+
+memory:
+  write_approval: true
+  compaction: balanced
+  context_budget_tokens: 200000
+
+models:
+  routing:
+    default: cloud-strong        # 범용 판단은 여전히 상용 모델이 강하다
+    fast: local-8b
+    judge: cloud-strong
+    rules:
+      - when: "task in [classify, extract, parse, rerank, judge_bulk]"
+        use: local-8b
+      - when: "task in [long_context, planning, user_facing_writing]"
+        use: cloud-strong
+  local:
+    enabled: true
+    runtime: vllm                # OpenAI 호환 서버
+    endpoint: http://127.0.0.1:8000/v1
+    served_models:
+      - name: Qwen/Qwen2.5-7B-Instruct-AWQ
+        roles: [fast, extract]
+      - name: meta-llama/Llama-3.1-8B-Instruct
+        roles: [classify]
+    gpu_memory_utilization: 0.85
+    max_model_len: 16384
+  cloud_gpu:
+    provider: none               # 로컬로 충분. 필요하면 burst만
+
+training:
+  enabled: true                  # VRAM 12GB+ 일 때만
+  framework: unsloth             # 단일 GPU LoRA/QLoRA
+  dataset:
+    source: traces/              # 성공·실패 실행 로그
+    export: scripts/export_traces.py   # 성공+교정만 JSONL로
+    min_examples: 200
+  default:
+    method: qlora
+    lora_r: 16
+    epochs: 3
+    lr: 2.0e-4
+  gate:                          # 학습 결과는 골든 세트를 이겨야만 교체
+    compare_against: [cloud-strong, local-8b]
+    min_pass_rate_gain: 0.05
+    max_cost_increase: 0.20
+    runs_per_case: 5
+
+rules:
+  index: rules/INDEX.md
+  require_citation: true
+  executor_may_edit: false
+
+feedback:
+  raw: .learnings/feedback.jsonl
+  kinds: [positive, correction, negative]
+  repeat_threshold: 2
+
+retro:
+  declarative_forbidden: true
+  require_fixed_means: true
+
+execution:
+  isolation: uv
+  install_policy: workspace_only
+  log_installs_to: .learnings/tooling.md
+  docker: enabled                # GPU 패스스루: docker run --gpus all
+  worktree_parallel: true
+  max_worktrees: 4
+
+evals:
+  enabled: true
+  runs_per_case: 5               # 분산이 크므로 5회 평균
+  require_lock: true
+  promotion: human
+  metrics: [pass_rate, pass_pow_k, tokens, latency_s, user_correction_rate]
+
+evolution:
+  schedule: "0 4 * * 1"
+  reads: [".learnings/", "traces/", "staging/"]
+  writes: ["staging/"]
+  max_candidates: 4
+  offline_model: cloud-strong
+  also_retrain_when: "staging 후보 3건 누적 or 실패 50건 누적"

@@ -1,0 +1,82 @@
+# ============================================================================
+# Tier 2 — Apple Silicon / 중사양 (예: M1 이상 맥미니, 메모리 16GB+)
+# 전략: 소형 모델은 로컬, 판단·창작은 클라우드. 병렬 코딩·평가 허용.
+#
+# ⚠️ 권고안입니다. `hermes config show`로 실제 키를 확인하고 옮겨 적으세요.
+# ============================================================================
+profile: tier2-apple-silicon
+
+agent:
+  mode: resident_single          # 16GB라도 상주는 1개, 서브에이전트는 짧게
+  max_parallel_tasks: 2
+  background_workers: 1
+
+skills:
+  write_approval: true
+  auto_evolve: staging_only
+  max_skill_lines: 250
+
+memory:
+  write_approval: true
+  compaction: balanced
+  context_budget_tokens: 120000
+
+models:
+  routing:
+    default: cloud-strong
+    fast: local-small            # 분류·추출·포맷 변환은 로컬로
+    judge: cloud-strong          # 채점은 신뢰도 우선(클라우드)
+    rules:
+      - when: "task in [classify, extract, summarize_short, format]"
+        use: local-small
+      - when: "task in [code_review, planning, user_facing_writing]"
+        use: cloud-strong
+  local:
+    enabled: true
+    runtime: ollama              # 또는 mlx_lm.server
+    endpoint: http://127.0.0.1:11434/v1
+    models:
+      - name: qwen2.5:7b-instruct      # 4bit, ~4.5GB
+        roles: [fast, extract]
+      - name: llama3.2:3b-instruct     # 4bit, ~2GB — 메모리 빠듯할 때
+        roles: [classify]
+    max_loaded: 1                # 동시 2개 로드 금지(메모리 스왑 방지)
+  cloud_gpu:
+    provider: none
+    use_when: ["lora_training"]
+
+rules:
+  index: rules/INDEX.md
+  require_citation: true
+  executor_may_edit: false
+
+feedback:
+  raw: .learnings/feedback.jsonl
+  kinds: [positive, correction, negative]
+  repeat_threshold: 2
+
+retro:
+  declarative_forbidden: true
+  require_fixed_means: true
+
+execution:
+  isolation: uv
+  install_policy: workspace_only
+  log_installs_to: .learnings/tooling.md
+  docker: enabled                # 로컬 테스트용. 무거운 빌드는 클라우드로
+  worktree_parallel: true        # git worktree 로 실험 브랜치 병렬 실행
+  max_worktrees: 2
+
+evals:
+  enabled: true
+  runs_per_case: 3
+  require_lock: true
+  promotion: human
+  allow_local_judge: false       # 로컬 모델을 채점자로 쓰지 않는다(자기 채점 방지)
+
+evolution:
+  schedule: "0 4 * * 1"
+  reads: [".learnings/", "traces/"]
+  writes: ["staging/"]
+  max_candidates: 3
+  offline_model: cloud-strong    # 진화 담당은 로컬 모델이 아니라 상위 모델

@@ -1,0 +1,68 @@
+# ============================================================================
+# Tier 1 — CPU-only / 저사양 (예: 2015 MacBook Air, GPU 없음)
+# 전략: 얇은 단일 실행기 + 클라우드 위임. 로컬 모델은 쓰지 않는다.
+#
+# ⚠️ 이 파일은 "권고안"입니다. hermes 버전마다 키 이름이 다를 수 있으니
+#    `hermes config show` (또는 `hermes --help`)로 실제 키를 확인한 뒤
+#    해당 부분만 옮겨 적으세요. 중요한 건 값이 아니라 "의도"입니다.
+# ============================================================================
+profile: tier1-cpu-only
+
+agent:
+  mode: resident_single          # 상주 프로세스 1개. 병렬 서브에이전트 금지
+  max_parallel_tasks: 1
+  background_workers: 0
+
+skills:
+  write_approval: true           # 스킬 자동 수정은 승인 후에만
+  auto_evolve: staging_only      # 진화는 staging/ 후보 생성까지만
+  max_skill_lines: 200           # 이보다 길면 주간 루프가 가지치기
+
+memory:
+  write_approval: true
+  compaction: aggressive         # 컨텍스트가 작으니 자주 압축
+  context_budget_tokens: 60000
+
+models:
+  routing:
+    default: cloud-strong        # 예: claude-sonnet / gpt-5 계열
+    fast: cloud-fast             # 요약·분류용 저가 모델
+    judge: cloud-strong          # 채점은 약한 모델로 하지 않는다
+  local:
+    enabled: false               # 이 머신에서는 로컬 추론 비활성
+  cloud_gpu:
+    provider: none               # 필요할 때만 runpod / modal 등으로 임대
+    use_when: ["batch_eval", "lora_training", "large_dataset"]
+
+rules:
+  index: rules/INDEX.md
+  require_citation: true         # 보고 첫 줄에 RULE: <id> <version> 강제
+  executor_may_edit: false       # 규칙 변경은 staging → 사람 승인
+
+feedback:
+  raw: .learnings/feedback.jsonl
+  kinds: [positive, correction, negative]
+  repeat_threshold: 2            # 같은 지적 2회 이상 = 구조 결함
+
+retro:
+  declarative_forbidden: true    # "앞으로 주의하겠습니다" 금지
+  require_fixed_means: true      # 코드 게이트·설정·실패 케이스 중 하나로 종결
+
+execution:
+  isolation: uv                  # uv venv. 시스템 python 오염 금지
+  install_policy: workspace_only # 빠진 CLI/패키지는 작업 폴더 안에만 설치
+  log_installs_to: .learnings/tooling.md
+  docker: disabled               # 8GB RAM에서 Docker Desktop은 사치
+  worktree_parallel: false
+
+evals:
+  enabled: true
+  runs_per_case: 3
+  require_lock: true             # evals/ 는 반드시 잠근 상태로 실행
+  promotion: human               # 승격은 사람만
+
+evolution:
+  schedule: "0 4 * * 1"          # 월 04:00 (주 1회, 충전 중)
+  reads: [".learnings/"]
+  writes: ["staging/"]
+  max_candidates: 3              # 한 번에 3개까지만. 검증 비용 때문
