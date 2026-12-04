@@ -134,3 +134,7 @@ self-evolving-harness/
 - `evals/` 자동 승격
 
 네 가지는 의도적으로 비워둔 자리다.
+
+## 라이선스
+
+[MIT](LICENSE) © 2026 Hanseok Jo
