@@ -1,0 +1,10 @@
+{
+  "files": {
+    "data/calendar.json": "42e581a5b473f6147764328cb2c14ba3011ab946d4cf0ae4fb1f2f828765e9a7"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/calendar.json"
+  ],
+  "task": "K03-schedule-conflict"
+}

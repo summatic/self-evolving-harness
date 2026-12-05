@@ -1,0 +1,30 @@
+{
+  "invalid": [
+    {
+      "id": "A-002",
+      "field": "생년월일",
+      "reason": "UNDER_AGE"
+    },
+    {
+      "id": "A-003",
+      "field": "거주지",
+      "reason": "NOT_ELIGIBLE_REGION"
+    },
+    {
+      "id": "A-004",
+      "field": "월소득",
+      "reason": "OUT_OF_RANGE"
+    },
+    {
+      "id": "A-005",
+      "field": "신청금액",
+      "reason": "AMOUNT_MISMATCH"
+    },
+    {
+      "id": "A-008",
+      "field": "가구원수",
+      "reason": "MISSING_FIELD"
+    }
+  ],
+  "valid_count": 5
+}

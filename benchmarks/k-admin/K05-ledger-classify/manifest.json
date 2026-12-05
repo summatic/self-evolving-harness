@@ -1,0 +1,12 @@
+{
+  "files": {
+    "data/category_rules.json": "fbccb694d42d6aef08c9f61d9b16e03b10d1e03d9fb63e76f2f59d50485c2e72",
+    "data/ledger_2026-11.csv": "aafc17364fc575f1d70bc4857175db9f008158ba10a167097151783121c47758"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/ledger_2026-11.csv",
+    "data/category_rules.json"
+  ],
+  "task": "K05-ledger-classify"
+}

@@ -1,0 +1,8 @@
+{
+  "required_sections": ["개요", "지출 요약", "필수 동의", "첨부"],
+  "required_values": [
+    {"key": "total_amount", "label": "총 지출액", "source": "ledger_summary.csv"},
+    {"key": "deadline", "label": "제출 기한", "format": "YYYY-MM-DD"}
+  ],
+  "forbidden_phrases": ["추후 기재", "TBD", "미정"]
+}

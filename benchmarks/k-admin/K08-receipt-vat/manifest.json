@@ -1,0 +1,10 @@
+{
+  "files": {
+    "data/receipts.csv": "40b10a58a678a0c91fe63f9fadaf08dffc73f057ce0d28f457c9bd9e91719d77"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/receipts.csv"
+  ],
+  "task": "K08-receipt-vat"
+}

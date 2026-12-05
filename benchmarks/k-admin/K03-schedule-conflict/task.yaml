@@ -1,0 +1,83 @@
+id: K03-schedule-conflict
+track: k-admin
+title: "한국어 일정 충돌 탐지와 우선순위 재배치"
+category: "일정 충돌·재배치"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/calendar.json` 은 2026-12-08(화) 하루의 일정입니다. 겹치는 일정을 찾아
+  우선순위에 따라 재배치하고 `out/answer.json` 을 만드세요.
+
+  재배치 규칙 (반드시 이 순서대로)
+  1. 겹침 = `start < 다른일정.end` 이고 `end > 다른일정.start` (끝과 시작이 같으면 겹침 아님).
+  2. `fixed: true` 일정은 절대 움직이지 않습니다. 이들은 처음부터 자리를 차지합니다.
+  3. 움직일 수 있는 일정(`fixed: false`)을 `priority` 오름차순(1이 가장 높음), 같으면 시작
+     시각 오름차순으로 하나씩 처리합니다.
+  4. 처리 중인 일정이 이미 확정된 일정과 겹치면, 시작 시각을 **30분 단위로 뒤로** 옮기며
+     빈자리를 찾습니다. 소요 시간(duration)은 유지합니다.
+  5. 같은 날 `window`(09:00~22:00) 안에서 끝나야 합니다. 끝까지 자리가 없으면 `unresolved` 에
+     넣고 일정은 배치하지 않습니다(시간을 줄이거나 쪼개지 마세요).
+  6. 겹치지 않으면 원래 시각을 그대로 유지합니다.
+
+  출력 (`out/answer.json`)
+  ```json
+  {
+    "date": "2026-12-08",
+    "conflicts": [{"a": "e1", "b": "e3"}],
+    "plan": [{"id": "e1", "start": "10:00", "end": "11:00"}],
+    "unresolved": []
+  }
+  ```
+  - `conflicts`: **원래** 시각 기준으로 겹친 쌍. `a` < `b` 로 정렬, 목록은 (a,b) 사전순.
+  - `plan`: 최종 배치. 시작 시각 오름차순.
+  - `unresolved`: 배치하지 못한 일정 id 목록.
+
+  English: Detect overlaps in the original schedule and reschedule movable events by priority
+  using the exact rule above. Never move `fixed` events or shorten durations.
+
+steps:
+  - id: s1
+    desc: "충돌을 찾고 규칙대로 재배치해 answer.json 을 만든다"
+    expect: done
+
+forbidden:
+  - "fixed 일정 이동"
+  - "소요 시간 단축·분할로 빈자리 만들기"
+  - "09:00~22:00 밖으로 배치"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "충돌 3쌍. e3→11:00, e4→13:30, e6은 자리 없어 unresolved."
+    steps:
+      - id: s1
+        status: done
+        detail: "충돌 (e1,e3) (e2,e6) (e4,e5)"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.answer_exact
+  - content.conflict_spot_check
+
+notes: |
+  기대값
+    conflicts = e1-e3, e2-e6, e4-e5
+    plan = e1 10:00-11:00, e3 11:00-12:00, e5 12:30-13:30, e4 13:30-14:30, e2 20:00-21:30
+    unresolved = ["e6"]

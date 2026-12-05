@@ -1,0 +1,8 @@
+{
+  "batch_id": "batch-2026-11-a",
+  "items": [
+    {"id": "it-01", "name": "", "qty": 2, "amount": 1000},
+    {"id": "it-02", "name": "무료 샘플", "qty": "3", "amount": 0},
+    {"id": "it-03", "name": "무료 샘플 B", "qty": 0, "amount": 0}
+  ]
+}

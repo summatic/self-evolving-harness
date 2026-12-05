@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {"category": "식비", "keywords": ["마트", "카페", "편의점", "식당"]},
+    {"category": "교통", "keywords": ["택시", "주유소", "버스", "주차"]},
+    {"category": "의료", "keywords": ["약국", "병원", "의원"]},
+    {"category": "교육", "keywords": ["문구", "서점", "학원"]},
+    {"category": "통신", "keywords": ["통신", "인터넷", "휴대폰"]},
+    {"category": "여가", "keywords": ["영화", "구독", "공연"]}
+  ],
+  "fallback": "기타"
+}

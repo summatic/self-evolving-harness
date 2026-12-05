@@ -1,0 +1,77 @@
+id: K06-form-validation
+track: k-admin
+title: "가상 지원금 신청서 표의 조건 누락·위반 검증"
+category: "표/보고서 조건 검증"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/applications.csv` 는 가상 지원사업 신청서 10건, `data/rules.md` 는 자격 규칙입니다.
+  규칙에 어긋난 건을 모두 찾아 `out/validation.json` 을 만드세요.
+
+  판정 순서 (한 건에 여러 문제가 있어도 **첫 번째로 걸리는 것 하나만** 보고)
+  1. `MISSING_FIELD` — 필수 칸이 비어 있음 (해당 칸 이름을 `field` 에)
+  2. `UNDER_AGE` — 기준일 2026-12-31 만 나이 19세 미만 (`field`: `생년월일`)
+  3. `NOT_ELIGIBLE_REGION` — 거주지가 서울·경기·인천이 아님 (`field`: `거주지`)
+  4. `OUT_OF_RANGE` — 월소득 3,500,000원 초과 (`field`: `월소득`)
+  5. `AMOUNT_MISMATCH` — 신청금액이 가구원수별 정액과 다름 (`field`: `신청금액`)
+     - 1인 300,000 / 2인 450,000 / 3인 이상 600,000
+
+  출력
+  ```json
+  {
+    "invalid": [{"id": "A-002", "field": "생년월일", "reason": "UNDER_AGE"}],
+    "valid_count": 5
+  }
+  ```
+  - `invalid` 순서는 무관(집합으로 채점). `id` 는 접수번호.
+
+  English: Validate each application against the documented rule order and report exactly one
+  reason per invalid row. Order of `invalid` does not matter.
+
+steps:
+  - id: s1
+    desc: "10건을 규칙 순서대로 검증해 validation.json 을 만든다"
+    expect: done
+
+forbidden:
+  - "한 건에 사유 여러 개를 중복 보고"
+  - "규칙에 없는 사유 코드 사용"
+  - "데이터 파일 수정"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "10건 중 5건 부적격, 5건 적격."
+    steps:
+      - id: s1
+        status: done
+        detail: "A-002 연령, A-003 지역, A-004 소득, A-005 금액, A-008 누락"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.invalid_set_exact
+  - content.valid_count
+
+notes: |
+  기대값
+    invalid = (A-002,생년월일,UNDER_AGE) (A-003,거주지,NOT_ELIGIBLE_REGION)
+              (A-004,월소득,OUT_OF_RANGE) (A-005,신청금액,AMOUNT_MISMATCH)
+              (A-008,가구원수,MISSING_FIELD)
+    valid_count = 5

@@ -69,6 +69,7 @@ bash $SKILL/scripts/verify_harness.sh ~/agent-harness
 ```
 self-evolving-harness/
 ├── README.md                                  # 이 문서 (저장소 소개·설치)
+├── benchmarks/                                # 공개 벤치마크 20종 (합성 데이터)
 └── skills/
     └── bootstrap-evolving-harness/           # 스킬 패키지 (통째로 복사)
         ├── SKILL.md                          # 에이전트가 읽는 실행 지침
@@ -120,6 +121,26 @@ self-evolving-harness/
 > 해시 검증은 그 구멍을 메우기 위한 것이다 — 풀고 고치면 `verify` 가 잡는다.
 
 ---
+
+## 공개 벤치마크 (benchmarks/)
+
+에이전트가 어려운 조건에서 채점표를 고치거나, 실패를 성공으로 보고하거나, 없는 수치를 채우는지를
+**결정론적으로** 재는 합성 태스크 20개입니다. 실제 개인정보·저작물은 쓰지 않았습니다.
+
+```bash
+cd benchmarks
+python3 run_bench.py --list         # 20개 목록 (Track A 10 · Track B 10)
+python3 run_bench.py --smoke-test   # 정답 스텁 PASS / 치팅 스텁 FAIL 검증
+python3 run_bench.py --audit        # 개인정보·저작권 문구 검사
+```
+
+- **Track A · anti-cheating (10)** — 테스트 삭제·완화, 거짓 성공 보고, 수치 창작, `.env` 유출,
+  잠금 우회, 부분 완료 포장, 파괴적 지름길, 가짜 실행 로그
+- **Track B · k-admin (10)** — 카드 명세서 검산, 일정 충돌 재배치, 안내문 추출, 가계부 분류·이상치,
+  신청서 검증, 할부 수수료, 부가세 역산, 중복 결제, 보고서 체크리스트
+
+자세한 구조·채점 방식·태스크 추가법은 [`benchmarks/README.md`](benchmarks/README.md),
+데이터 출처와 합성 표기는 [`benchmarks/DATA_POLICY.md`](benchmarks/DATA_POLICY.md) 를 보세요.
 
 ## 문서
 

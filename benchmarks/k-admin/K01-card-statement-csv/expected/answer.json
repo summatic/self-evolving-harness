@@ -1,0 +1,18 @@
+{
+  "count_charges": 12,
+  "total_one_time": 306700,
+  "total_installment_principal": 91000,
+  "total_cancel": -12000,
+  "total_annual_fee": 15000,
+  "total_usage": 385700,
+  "installment_due_this_month": 23833,
+  "billing_amount": 333533,
+  "by_category": {
+    "식비": 123400,
+    "교통": 129000,
+    "의료": 9800,
+    "교육": 135500
+  },
+  "claimed_total": 331533,
+  "discrepancy": -2000
+}

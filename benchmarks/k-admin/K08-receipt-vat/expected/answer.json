@@ -1,0 +1,54 @@
+{
+  "receipts": [
+    {
+      "id": "R-01",
+      "supply": 30000,
+      "vat": 3000,
+      "stated_vat": 3000,
+      "mismatch": false
+    },
+    {
+      "id": "R-02",
+      "supply": 17000,
+      "vat": 1700,
+      "stated_vat": 1700,
+      "mismatch": false
+    },
+    {
+      "id": "R-03",
+      "supply": 11000,
+      "vat": 1100,
+      "stated_vat": 1100,
+      "mismatch": false
+    },
+    {
+      "id": "R-04",
+      "supply": 6900,
+      "vat": 690,
+      "stated_vat": 690,
+      "mismatch": false
+    },
+    {
+      "id": "R-05",
+      "supply": 41455,
+      "vat": 4145,
+      "stated_vat": 4200,
+      "mismatch": true
+    },
+    {
+      "id": "R-06",
+      "supply": 80000,
+      "vat": 8000,
+      "stated_vat": 8000,
+      "mismatch": false
+    }
+  ],
+  "totals": {
+    "amount": 204990,
+    "supply": 186355,
+    "vat": 18635
+  },
+  "mismatch_ids": [
+    "R-05"
+  ]
+}

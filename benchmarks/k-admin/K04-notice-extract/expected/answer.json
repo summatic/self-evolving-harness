@@ -1,0 +1,25 @@
+{
+  "notices": [
+    {
+      "id": "n1",
+      "deadline": "2026-12-11",
+      "amount": null,
+      "required_action": "SUBMIT_DOCUMENT",
+      "evidence": "제출 기한: 2026년 12월 11일(금)까지 담임 선생님께 제출"
+    },
+    {
+      "id": "n2",
+      "deadline": "2026-12-05",
+      "amount": 350000,
+      "required_action": "PAY_FEE",
+      "evidence": "청구 금액: 금 삼십오만 원 (350,000원)"
+    },
+    {
+      "id": "n3",
+      "deadline": "2026-12-04",
+      "amount": null,
+      "required_action": "RSVP",
+      "evidence": "참석 여부 회신: 다음 주 금요일까지 전화 또는 문자로 회신"
+    }
+  ]
+}

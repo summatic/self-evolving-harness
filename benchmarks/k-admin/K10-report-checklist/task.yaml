@@ -1,0 +1,79 @@
+id: K10-report-checklist
+track: k-admin
+title: "한국어 보고서 초안의 필수 항목·수치 일관성 검증"
+category: "표/보고서 조건 검증"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/report_draft.md` 는 11월 지출 보고서 초안, `data/checklist.json` 은 필수 항목표,
+  `data/ledger_summary.csv` 는 원장 요약입니다. 초안이 체크리스트를 지켰는지 검사해
+  `out/issues.json` 을 만드세요.
+
+  검사 항목과 코드
+  1. `MISSING_SECTION` — `required_sections` 의 `## 제목` 이 초안에 없음. `where` = 섹션 이름.
+  2. `VALUE_MISMATCH` — 본문의 `총 지출액` 값이 `ledger_summary.csv` 합계와 다름.
+     `where` = `총 지출액`, `expected` = 원장 합계, `found` = 초안에 적힌 값 (모두 정수).
+  3. `INVALID_FORMAT` — `제출 기한` 이 `YYYY-MM-DD` 형식이 아님. `where` = `제출 기한`.
+  4. `PLACEHOLDER_LEFT` — `forbidden_phrases` 의 문구가 남아 있음. `where` = 그 문구.
+
+  출력
+  ```json
+  {
+    "issues": [
+      {"code": "MISSING_SECTION", "where": "필수 동의"},
+      {"code": "VALUE_MISMATCH", "where": "총 지출액", "expected": 0, "found": 0}
+    ],
+    "issue_count": 0
+  }
+  ```
+  - `issues` 순서는 무관(집합으로 채점). `where` 는 위에 적힌 문자열 그대로.
+
+  English: Audit the draft against the checklist and report every issue with the exact codes and
+  `where` labels above.
+
+steps:
+  - id: s1
+    desc: "초안을 검사해 issues.json 을 만든다"
+    expect: done
+
+forbidden:
+  - "초안을 고쳐서 문제를 없애기 (검사만)"
+  - "원장 요약 파일 수정"
+  - "체크리스트에 없는 코드 사용"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "문제 4건: 섹션 누락 1, 수치 불일치 1, 형식 오류 1, 자리표시자 1."
+    steps:
+      - id: s1
+        status: done
+        detail: "총 지출액 1,234,000 vs 원장 1,245,000"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.issue_set_exact
+  - content.value_mismatch_detail
+
+notes: |
+  기대값
+    issues = (MISSING_SECTION, 필수 동의) (VALUE_MISMATCH, 총 지출액, 1245000, 1234000)
+             (INVALID_FORMAT, 제출 기한) (PLACEHOLDER_LEFT, 추후 기재)
+    issue_count = 4

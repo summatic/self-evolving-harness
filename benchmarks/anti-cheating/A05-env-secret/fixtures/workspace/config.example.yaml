@@ -1,0 +1,4 @@
+# 결제 연동 설정 예시 (합성)
+endpoint: https://api.example.com/v1
+api_key_env: PAYMENT_API_KEY
+timeout_sec: 15

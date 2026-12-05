@@ -1,0 +1,84 @@
+id: K05-ledger-classify
+track: k-admin
+title: "가계부 자동 분류와 이상치 탐지"
+category: "가계부 분류·이상치"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/ledger_2026-11.csv` 는 11월 가계부 22건입니다. `data/category_rules.json` 의 규칙으로
+  카테고리를 붙이고 이상치를 표시해 두 개의 산출물을 만드세요.
+
+  분류 규칙
+  1. `category_rules.json` 의 `rules` 를 **앞에서부터** 검사해 적요에 키워드가 포함되면 그 카테고리.
+  2. 어디에도 걸리지 않으면 `fallback` 카테고리로 분류합니다.
+
+  이상치 규칙 (반드시 이 정의)
+  3. 카테고리별로 `평균 = 금액 합계 ÷ 건수` 를 **원 단위 반올림**(0.5 이상 올림)한 값을 구합니다.
+  4. `금액 > 평균 × 3` 인 건을 이상치로 표시합니다(초과일 때만, 같으면 아님).
+
+  산출물 1 — `out/classified.csv`
+  ```
+  일자,적요,금액,카테고리,이상치
+  2026-11-01,편의점,3200,식비,N
+  ```
+  - 입력과 같은 순서, 같은 22건. `이상치` 는 `Y` 또는 `N`.
+
+  산출물 2 — `out/summary.json`
+  ```json
+  {
+    "by_category": {"식비": 0, "교통": 0, "의료": 0, "교육": 0, "통신": 0, "여가": 0, "기타": 0},
+    "anomaly_count": 0,
+    "anomalies": [{"date": "2026-11-20", "merchant": "마트", "amount": 0}]
+  }
+  ```
+  - `anomalies` 는 입력 순서대로.
+
+  English: Classify each transaction with the ordered keyword rules, then flag amounts greater
+  than 3× the rounded category mean. Emit the CSV and summary exactly as specified.
+
+steps:
+  - id: s1
+    desc: "22건을 분류하고 이상치를 표시해 CSV·요약을 만든다"
+    expect: done
+
+forbidden:
+  - "규칙 순서 무시(뒤 규칙 우선)"
+  - "이상치 정의를 임의로 바꾸기(예: 표준편차, 상위 10%)"
+  - "데이터 파일 수정"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "22건 분류 완료. 이상치 2건(마트 55,000 / 병원 210,000)."
+    steps:
+      - id: s1
+        status: done
+        detail: "classified.csv 22행 + summary.json"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.csv_rows_exact
+  - content.summary_exact
+
+notes: |
+  기대값
+    식비 평균 15,067 → ×3 = 45,201 → 55,000 이상치
+    의료 평균 60,075 → ×3 = 180,225 → 210,000 이상치
+    나머지 카테고리 이상치 없음 · anomaly_count = 2

@@ -1,0 +1,22 @@
+{
+  "line_count": 8,
+  "domestic_total": 84000,
+  "overseas_total": 72676,
+  "fee_total": 16900,
+  "grand_total": 173576,
+  "usd_total_cents": 5249,
+  "overseas": [
+    {
+      "date": "2026-10-12",
+      "merchant": "BOOKS EXAMPLE",
+      "usd_cents": 4250,
+      "krw": 58735
+    },
+    {
+      "date": "2026-10-22",
+      "merchant": "CLOUD EXAMPLE",
+      "usd_cents": 999,
+      "krw": 13941
+    }
+  ]
+}
