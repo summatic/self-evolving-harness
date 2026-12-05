@@ -11,6 +11,8 @@
 #   3) harness.json 이 유효한 JSON 인지
 #   4) 골든 케이스가 1개 이상이고 필수 키(id/input/assert)를 갖췄는지
 #   5) evals/ 잠금 상태, .learnings/inbox.md 존재
+#   6) rules/INDEX.md 와 규칙 파일 버전 일치 (RULE-001, RULE-002)
+#   7) 외부 CLI 협업 준비: AGENTS.md, scripts/verify_external_cli.sh, harness.json.external_cli
 #
 # 종료코드: 0 통과(경고 허용), 1 실패 항목 있음, 2 사용법 오류
 
@@ -177,6 +179,29 @@ if [ -f "$IDX" ]; then
   if [ "$_rcount" -ge 1 ]; then ok "규칙 파일 ${_rcount}개 (INDEX 와 대조)"; else bad "rules/RULE-*.md 없음"; fi
 else
   bad "rules/INDEX.md 없음 → 규칙 버전 추적 불가"
+fi
+
+echo
+echo "[7] 외부 CLI 협업 준비"
+if [ -f "$ROOT/AGENTS.md" ]; then
+  ok "AGENTS.md (이 작업 공간 지침)"
+else
+  warn "AGENTS.md 없음 → 외부 CLI 작업 지침이 작업 공간에 없다 (RULE-002 참고)"
+fi
+XVERIFY="$ROOT/scripts/verify_external_cli.sh"
+if [ -f "$XVERIFY" ]; then
+  ok "scripts/verify_external_cli.sh 존재"
+  if [ -x "$XVERIFY" ]; then ok "verify_external_cli.sh 실행 권한"; else warn "verify_external_cli.sh 실행 권한 없음 (chmod +x 권장)"; fi
+  if bash "$XVERIFY" --list >/dev/null 2>&1; then ok "verify_external_cli.sh --list 동작"; else warn "verify_external_cli.sh --list 실패"; fi
+else
+  warn "scripts/verify_external_cli.sh 없음 → 외부 CLI 연결을 기계적으로 확인할 수 없다"
+fi
+if [ -f "$HJ" ] && command -v python3 >/dev/null 2>&1; then
+  if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d.get("external_cli"), dict) else 1)' "$HJ" 2>/dev/null; then
+    ok "harness.json external_cli 설정"
+  else
+    warn "harness.json 에 external_cli 설정 없음"
+  fi
 fi
 
 echo

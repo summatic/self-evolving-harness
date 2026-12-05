@@ -15,7 +15,7 @@
 
 set -u
 
-PROBE_VERSION="0.1.0"
+PROBE_VERSION="0.2.0"
 SCHEMA_VERSION=1
 
 OUT_FILE=""
@@ -323,7 +323,7 @@ esac
 # ---------------------------------------------------------------- tools -----
 
 TOOLS_JSON=""
-TOOL_NAMES="hermes claude codex gemini uv docker gh brew python3 ollama vllm git node npm jq curl"
+TOOL_NAMES="hermes claude agy codex gemini uv docker gh brew python3 ollama vllm git node npm jq curl"
 for _tool in $TOOL_NAMES; do
   _binpath="$(command -v "$_tool" 2>/dev/null || true)"
   if [ -n "${_binpath:-}" ]; then
@@ -334,6 +334,43 @@ for _tool in $TOOL_NAMES; do
   fi
   if [ -z "$TOOLS_JSON" ]; then TOOLS_JSON="$_entry"; else TOOLS_JSON="$TOOLS_JSON, $_entry"; fi
 done
+
+# -------------------------------------------------------- external clis ----
+# Hermes 가 "터미널 도구"로 직접 호출하는 외부 CLI 후보.
+# 여기서 보는 것은 설치(바이너리 존재·--version)뿐이다. 모델·인증 연결은 아니다.
+# 연결 확인은 scripts/verify_external_cli.sh 가 고정 문자열 + 종료코드로 한다.
+
+EXTERNAL_CLI_NAMES="claude agy codex gemini"
+EXTERNAL_CLI_JSON=""
+EXTERNAL_CLI_COUNT=0
+EXTERNAL_CLI_FOUND=""
+for _xcli in $EXTERNAL_CLI_NAMES; do
+  _xpath="$(command -v "$_xcli" 2>/dev/null || true)"
+  if [ -n "${_xpath:-}" ]; then
+    _xver="$(version_of "$_xpath")"
+    EXTERNAL_CLI_COUNT=$((EXTERNAL_CLI_COUNT + 1))
+    if [ -z "$EXTERNAL_CLI_FOUND" ]; then EXTERNAL_CLI_FOUND="$_xcli"
+    else EXTERNAL_CLI_FOUND="$EXTERNAL_CLI_FOUND, $_xcli"; fi
+    _xentry="{\"name\": $(js "$_xcli"), \"installed\": true, \"path\": $(js "$_xpath"), \"version\": $(js "$_xver"), \"connectivity_verified\": false}"
+  else
+    _xentry="{\"name\": $(js "$_xcli"), \"installed\": false, \"path\": null, \"version\": null, \"connectivity_verified\": false}"
+  fi
+  if [ -z "$EXTERNAL_CLI_JSON" ]; then EXTERNAL_CLI_JSON="$_xentry"
+  else EXTERNAL_CLI_JSON="$EXTERNAL_CLI_JSON, $_xentry"; fi
+done
+
+# RAM 기준 병렬 권고: 16GB 미만이면 외부 CLI 동시 실행을 권하지 않는다.
+_RAM_GB_DISP="$(bytes_to_gb "${MEM_BYTES:-0}")"
+EXTERNAL_CLI_PARALLEL=1
+EXTERNAL_CLI_PARALLEL_REASON="RAM ${_RAM_GB_DISP}GB: 외부 CLI 병렬 실행 가능 (그래도 동시 2개를 넘기지 않는 편이 안전)"
+case "${MEM_BYTES:-}" in
+  ''|*[!0-9]*) : ;;
+  *) _mem_gb_int=$(( MEM_BYTES / 1073741824 ))
+     if [ "${_mem_gb_int:-0}" -lt 16 ]; then
+       EXTERNAL_CLI_PARALLEL=0
+       EXTERNAL_CLI_PARALLEL_REASON="RAM ${_RAM_GB_DISP}GB: 외부 CLI 는 순차 실행 권장 (동시 실행은 메모리 경합으로 모델 오류처럼 실패한다)"
+     fi ;;
+esac
 
 DOCKER_INSTALLED=0; DOCKER_DAEMON=0; DOCKER_SERVER=""
 if have docker; then
@@ -420,6 +457,12 @@ fi
 if have nvidia-smi && [ "$NVIDIA_PRESENT" = "0" ]; then
   add_warning "nvidia-smi는 있으나 GPU 목록이 비어 있음: 드라이버/런타임 확인 필요"
 fi
+if [ "$EXTERNAL_CLI_COUNT" -gt 0 ]; then
+  add_warning "외부 CLI 감지($EXTERNAL_CLI_FOUND): --version 성공은 모델·인증 연결이 아님 → scripts/verify_external_cli.sh --all 로 실제 호출 확인"
+  if [ "$EXTERNAL_CLI_PARALLEL" = "0" ] && [ "$EXTERNAL_CLI_COUNT" -gt 1 ]; then
+    add_warning "외부 CLI ${EXTERNAL_CLI_COUNT}개 설치 + RAM ${_RAM_GB_DISP}GB: 병렬 호출 금지, 순차 실행"
+  fi
+fi
 if [ -z "$WARNINGS" ]; then WARNINGS=""; fi
 
 # ---------------------------------------------------------------- output ----
@@ -481,6 +524,16 @@ build_json() {
     "server_version": $(js "$DOCKER_SERVER")
   },
   "tools": { $TOOLS_JSON },
+  "external_cli": {
+    "candidates": ["claude", "agy", "codex", "gemini"],
+    "detected": [${EXTERNAL_CLI_JSON}],
+    "detected_count": $EXTERNAL_CLI_COUNT,
+    "connectivity_verified": false,
+    "connectivity_note": "probe 는 설치만 본다. --version/바이너리 존재는 모델·인증 연결을 증명하지 않는다. scripts/verify_external_cli.sh 로 고정 문자열 + 종료코드 0 을 확인한다.",
+    "parallel_recommended": $(bool_json "$EXTERNAL_CLI_PARALLEL"),
+    "parallel_reason": $(js "$EXTERNAL_CLI_PARALLEL_REASON"),
+    "node_isolation_note": "Node 래퍼가 필요한 CLI 는 전용 런타임/래퍼로 격리하고, 이 에이전트가 쓰는 Node 런타임은 바꾸지 않는다."
+  },
   "tier": {
     "hint": $TIER,
     "label": $(js "$TIER_LABEL"),

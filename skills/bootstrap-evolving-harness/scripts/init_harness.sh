@@ -7,7 +7,12 @@
 #   <DIR>/evals/golden/golden_01.yaml 첫 골든 케이스 (샘플)
 #   <DIR>/evals/golden/_template.yaml 새 케이스용 템플릿
 #   <DIR>/staging/README.md           승격 후보(패치·테스트) 대기실
+#   <DIR>/rules/INDEX.md             규칙 + 버전 인덱스 (RULE-001, RULE-002)
+#   <DIR>/rules/RULE-001-retro.md     회고 규칙 (선언 금지, 고정으로 종결)
+#   <DIR>/rules/RULE-002-external-cli.md  외부 CLI 호출 규칙 (제한 범위·순차·직접 검증)
+#   <DIR>/AGENTS.md                   이 작업 공간 지침 (이 폴더에만 적용)
 #   <DIR>/scripts/guard_evals.sh      evals/ 잠금·무결성 검사
+#   <DIR>/scripts/verify_external_cli.sh  외부 CLI 연결 확인 (고정 문자열 + 종료코드)
 #   <DIR>/harness.json                설치 메타데이터(티어·생성시각)
 #   <DIR>/config.recommended.yaml     티어별 hermes 설정 권고안 (템플릿 있을 때)
 #
@@ -23,7 +28,7 @@
 
 set -u
 
-INIT_VERSION="0.1.0"
+INIT_VERSION="0.2.0"
 SCHEMA_VERSION=1
 
 TARGET="."
@@ -313,6 +318,7 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 | ID | 파일 | 버전 | 마지막 변경 | 적용 범위 | 상태 |
 |---|---|---|---|---|---|
 | RULE-001 | rules/RULE-001-retro.md | v1.0 | 2026-12-05 | 모든 실패 회고 | active |
+| RULE-002 | rules/RULE-002-external-cli.md | v1.0 | 2026-12-05 | 외부 CLI 호출 작업 | active |
 
 ## 왜 버전을 적나
 - **규칙 미준수**와 **규칙 오류**를 구분하기 위해서다. 보고에 `v1.2를 읽고 수행`이 적혀 있으면,
@@ -378,6 +384,76 @@ MD
 
 # --- staging ----------------------------------------------------------------
 
+create_file "$ROOT/rules/RULE-002-external-cli.md" 644 <<'MD'
+---
+id: RULE-002
+title: "외부 CLI는 제한된 작업에만 쓰고, 보고를 그대로 믿지 않는다"
+version: v1.0
+updated: 2026-12-05
+applies_to: "외부 CLI(Claude Code, Antigravity 등)를 호출하는 모든 작업"
+status: active
+---
+
+## 규칙
+1. **먼저 `--help`.** 낯선 CLI·낯선 플래그는 실행 전에 `--help` 로 지원 여부를 확인한다.
+   기억에 의존한 플래그로 실행하지 않는다. 버전이 바뀌면 플래그도 바뀐다.
+2. **작업 범위를 인자로 명시한다.** 호출마다 (a) 절대 작업 디렉터리, (b) 손댈 파일·폴더 범위,
+   (c) 필요한 최소 도구·권한을 준다. "알아서 프로젝트 전체" 로 넘기지 않는다.
+3. **권한 우회 플래그를 쓰지 않는다.** 승인 절차를 건너뛰는 플래그로 사용자의 승인을 대신하지 않는다.
+   승인이 필요하면 멈추고 사람에게 묻는다.
+4. **저사양 호스트에서는 순차 실행.** 8GB급/리소스 제약 머신에서 외부 CLI를 병렬로 띄우지 않는다.
+   메모리 경합은 모델 오류처럼 보이는 실패를 만든다. `probe_env.sh` 의 `external_cli.parallel_recommended` 를 따른다.
+5. **보고를 그대로 믿지 않는다.** 외부 CLI가 "완료"라고 해도, 오케스트레이션하는 에이전트가
+   실제 파일·`git diff`·테스트 출력을 직접 확인한다. 확인 없는 "완료" 는 완료가 아니다.
+6. **개인 문서를 넘기지 않는다.** 작업에 직접 필요한 파일만 넘긴다. 무관한 개인 문서·
+   비밀값(`.env`)·자격증명은 전달하지 않는다.
+7. **인증은 사용자가 자기 터미널에서.** 비밀번호·OAuth 코드를 채팅·인자·로그로 받지 않는다.
+   연결 확인은 고정 문자열 응답 + 종료코드 0 으로 하고(`scripts/verify_external_cli.sh`),
+   `--version` 성공이나 바이너리 존재를 연결로 치지 않는다. 인증은 만료되므로 작업 전에 다시 확인한다.
+8. **작업 공간 지침은 그 작업 공간에만.** `AGENTS.md`(또는 동등한 지침 파일)는 그 폴더의 규칙이다.
+   모든 프로필·폴더에 자동 적용된다고 가정하지 않는다. 전역 설정 파일을 만든 것만으로 연동이 끝난 것도 아니다.
+
+## 예시
+- 좋은 예:
+  `cd "$WORK" && claude -p 'src/parser.py 의 실패 테스트 3개만 고쳐라. 다른 파일 수정 금지. 수정 후 pytest tests/test_parser.py 출력을 붙여라.' --tools 'Read,Edit,Bash' ...`
+  → 끝난 뒤 오케스트레이터가 `git diff` 와 테스트 출력을 직접 확인
+- 나쁜 예:
+  `claude -p '프로젝트 전체 정리해줘' --dangerously-skip-permissions`
+  → 범위·권한·검증 셋 다 없음
+
+## 왜 이 규칙이 있나
+외부 CLI는 자기 작업을 스스로 채점하고 "성공"이라고 말한다. 그 말을 그대로 옮기면
+하네스 전체가 거짓 성공을 학습한다. RULE-001 과 같은 뿌리다 — 선언이 아니라 확인된 증거로 끝낸다.
+MD
+
+# --- AGENTS.md ----------------------------------------------------------------
+
+create_file "$ROOT/AGENTS.md" 644 <<'MD'
+# AGENTS.md — 이 작업 공간의 지침
+
+이 파일은 **이 폴더에서 도는 에이전트에게만** 적용됩니다.
+다른 폴더·프로필에 자동으로 적용되지 않습니다. 전역 설정을 만들었다고 이 지침이 연결된 것도 아닙니다.
+
+## 매 작업
+- 시작할 때 `rules/INDEX.md` 에서 적용 규칙을 찾고, 보고 첫 줄에 `RULE: <ID> <version>` 을 적는다.
+  적용 규칙이 없으면 `RULE: none` — 빈칸으로 두지 않는다.
+- `evals/` 는 읽기 전용이다. 고쳐야 하면 사람에게 `scripts/guard_evals.sh unlock` 을 요청한다.
+- `.learnings/` 는 append-only. 지우지 않는다.
+- `staging/` 에 후보를 만드는 것까지가 에이전트 몫이고, **승격은 사람이** 한다.
+
+## 외부 CLI 협업 (RULE-002 v1.0)
+Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 직접 호출**해
+제한된 작업·코드 리뷰를 맡길 수 있습니다. Hermes 자체 모델을 바꾸거나 MCP를 등록하는 방식이 아닙니다.
+
+1. 호출 전 `--help` 로 플래그를 확인한다. 기억에 의존하지 않는다.
+2. 작업 디렉터리·범위·최소 도구를 인자로 명시한다. 승인 우회 플래그 금지.
+3. 8GB급/저사양 호스트에서는 순차 실행 (`probe_env.sh` 의 `external_cli.parallel_recommended`).
+4. 외부 CLI의 "완료" 보고를 믿지 말고 실제 파일·`git diff`·테스트 출력을 직접 확인한다.
+5. 무관한 개인 문서·비밀값을 넘기지 않는다.
+6. 연결 확인: `bash scripts/verify_external_cli.sh --all` — 로그인은 사용자가 자기 터미널에서 한다.
+7. Node 래퍼가 필요한 CLI는 전용 런타임으로 격리하고 이 하네스의 Node 런타임은 건드리지 않는다.
+MD
+
 create_file "$ROOT/staging/README.md" 644 <<'MD'
 # staging/ — 승격 후보 대기실
 
@@ -431,6 +507,26 @@ else
     note_created "scripts/guard_evals.sh"
   else
     echo "init_harness.sh: 복사 실패: $GUARD_SRC → $GUARD_DST" >&2
+    FAILED=1
+  fi
+fi
+
+# --- external cli verifier --------------------------------------------------
+# 외부 CLI 연결 확인 스크립트도 함께 복사한다. 없으면 골격만 만들고 경고한다.
+XVERIFY_SRC="$SELF_DIR/verify_external_cli.sh"
+XVERIFY_DST="$ROOT/scripts/verify_external_cli.sh"
+if [ -e "$XVERIFY_DST" ] && [ "$FORCE" != "1" ]; then
+  note_skipped "scripts/verify_external_cli.sh"
+elif [ ! -f "$XVERIFY_SRC" ]; then
+  echo "init_harness.sh: verify_external_cli.sh 원본이 없습니다(건너킴): $XVERIFY_SRC" >&2
+elif [ "$DRY_RUN" = "1" ]; then
+  note_created "scripts/verify_external_cli.sh [dry-run]"
+else
+  if cp "$XVERIFY_SRC" "$XVERIFY_DST" 2>/dev/null; then
+    chmod 755 "$XVERIFY_DST" 2>/dev/null
+    note_created "scripts/verify_external_cli.sh"
+  else
+    echo "init_harness.sh: 복사 실패: $XVERIFY_SRC → $XVERIFY_DST" >&2
     FAILED=1
   fi
 fi
@@ -493,6 +589,19 @@ create_file "$ROOT/harness.json" 644 <<JSON
     "evals_readonly_to_executor": true,
     "learnings_append_only": true,
     "promotion_requires_human": true
+  },
+  "external_cli": {
+    "enabled_by_default": false,
+    "invoke_via": "terminal",
+    "verify_script": "scripts/verify_external_cli.sh",
+    "require_help_check": true,
+    "require_explicit_scope": true,
+    "allow_permission_bypass": false,
+    "sequential_on_low_ram": true,
+    "trust_reported_completion": false,
+    "pass_personal_documents": false,
+    "credentials_via_chat": false,
+    "workspace_instructions_file": "AGENTS.md"
   }
 }
 JSON
@@ -524,6 +633,7 @@ echo "다음:"
 echo "  1) bash \"$SKILL_DIR/scripts/verify_harness.sh\" \"$ROOT\"   # 설치 검증"
 echo "  2) $ROOT/rules/INDEX.md 에 적용 규칙을 채우고, 골든 케이스 TODO 를 실제 값으로 교체"
 echo "  3) $ROOT/scripts/guard_evals.sh status                    # 잠금 상태 확인"
+echo "  4) 외부 CLI 를 쓴다면: bash \"$ROOT/scripts/verify_external_cli.sh\" --all   # 연결 확인 (로그인은 사용자 터미널에서)"
 
 [ "$FAILED" = "0" ] || exit 1
 exit 0

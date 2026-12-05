@@ -12,7 +12,7 @@
 
 | | |
 |---|---|
-| 버전 | v0.1.0 (초안) |
+| 버전 | v0.2.0 (초안) |
 | 호환 | macOS (bash 3.2) · Linux · Hermes Agent · Claude Code |
 | 의존성 | `bash 3.2+` 만 필수 (`jq`·`python3` 없이도 진단 동작) |
 
@@ -77,7 +77,8 @@ self-evolving-harness/
         ├── scripts/
         │   ├── probe_env.sh                   # 환경 진단 → JSON
         │   ├── init_harness.sh                # 골격 생성 + evals/ 잠금
-        │   └── verify_harness.sh              # 설치 검증
+        │   ├── verify_harness.sh              # 설치 검증
+        │   └── verify_external_cli.sh         # 외부 CLI 연결 확인
         └── templates/
             ├── guard_evals.sh                 # evals/ 잠금·무결성 (하네스로 복사됨)
             ├── config.tier1.yaml              # 저사양 권고안
@@ -91,15 +92,35 @@ self-evolving-harness/
 
 ```
 ~/agent-harness/
-├── harness.json                 # tier, 생성시각, 규칙
+├── harness.json                 # tier, 생성시각, 규칙, external_cli 설정
 ├── config.recommended.yaml      # 이 머신용 설정 권고안
+├── AGENTS.md                    # 이 작업 공간 지침 (이 폴더에만 적용)
 ├── rules/                       # 규칙 + 버전 인덱스 (에이전트는 읽기만)
 ├── .learnings/                  # 실패·교정 기록 (에이전트는 추가만)
 ├── evals/                       # 채점표 (잠김 — 에이전트는 못 고침)
 ├── staging/                     # 승격 후보 대기실
 ├── scripts/guard_evals.sh       # 잠금 + sha256 무결성
+├── scripts/verify_external_cli.sh # 외부 CLI 연결 확인
 └── .evals.sha256                # 매니페스트
 ```
+
+## 외부 CLI 협업 (Claude Code · Antigravity)
+
+Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 직접 호출**해
+경계가 명확한 작업·코드 리뷰를 맡긴다. 하네스 모델을 바꾸거나 MCP를 등록하는 방식이 아니다.
+
+```bash
+SKILL=~/.claude/skills/bootstrap-evolving-harness   # 설치 경로에 맞게
+bash $SKILL/scripts/probe_env.sh          # external_cli.detected[] = 설치만 본다
+bash $SKILL/scripts/verify_external_cli.sh --all   # 실제 연결: 고정 문자열 + 종료코드 0
+```
+
+- `--version` 성공은 연결이 아니다. `CLAUDE_CONNECTION_OK` / `ANTIGRAVITY_CONNECTION_OK` 같은
+  **고정 응답 + 종료코드 0** 으로만 판정한다.
+- 로그인/OAuth 는 사용자가 자기 터미널에서 한다. 비밀번호·인증 코드를 채팅으로 받지 않는다.
+- 8GB급/저사양 호스트는 **순차 실행**. `probe_env.sh` 의 `external_cli.parallel_recommended` 를 따른다.
+- 외부 CLI가 "완료"라고 해도 **파일·`git diff`·테스트 출력을 직접 확인**한 것만 완료다.
+- 호출 규칙은 `rules/RULE-002-external-cli.md`(v1.0), 하네스의 `AGENTS.md` 에도 요약이 들어간다.
 
 ## 사양 티어
 
@@ -153,8 +174,9 @@ python3 run_bench.py --audit        # 개인정보·저작권 문구 검사
 - crontab·시스템 설정 변경
 - 골든 케이스 자동 창작 (사용자가 OK한 실제 작업에서만)
 - `evals/` 자동 승격
+- 외부 CLI 로그인 대행 (비밀번호·OAuth 코드를 대신 받지 않는다)
 
-네 가지는 의도적으로 비워둔 자리다.
+이 다섯 가지는 의도적으로 비워둔 자리다.
 
 ## 라이선스
 

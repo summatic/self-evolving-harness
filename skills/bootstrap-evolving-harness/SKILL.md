@@ -1,6 +1,6 @@
 ---
 name: bootstrap-evolving-harness
-description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon / NVIDIA Linux, bash 3.2-safe), classify it into a capability tier, then scaffold a self-evolving agent harness (.learnings/, evals/golden with a write-block guard, staging/, weekly offline evolution loop) and emit tier-specific hermes/Claude Code config recommendations plus a ready-to-run evolution prompt. Use when the user wants to bootstrap, set up, migrate, or audit a self-evolving / self-improving agent harness, asks what their machine can run (local LLM, LoRA, GPU) before wiring one up, or says things like "셀프 이볼빙 하네스 구축", "하네스 부트스트랩", "환경 진단하고 세팅", "GPU 확인하고 로컬 모델 붙이기", "새 맥미니/서버에 하네스 옮기기".
+description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon / NVIDIA Linux, bash 3.2-safe), classify it into a capability tier, then scaffold a self-evolving agent harness (.learnings/, evals/golden with a write-block guard, staging/, rules/ with versioned rule index, AGENTS.md workspace instructions, weekly offline evolution loop), emit tier-specific hermes/Claude Code config recommendations plus a ready-to-run evolution prompt, and wire external CLI collaboration (Claude Code `claude`, Antigravity `agy`, codex/gemini) with install probing and exact-string connection verification instead of trusting `--version`. Use when the user wants to bootstrap, set up, migrate, or audit a self-evolving / self-improving agent harness, asks what their machine can run (local LLM, LoRA, GPU) before wiring one up, wants the agent to delegate bounded tasks/reviews to an external CLI, or says things like "셀프 이볼빙 하네스 구축", "하네스 부트스트랩", "환경 진단하고 세팅", "GPU 확인하고 로컬 모델 붙이기", "새 맥미니/서버에 하네스 옮기기", "클로드 코드 CLI 연결", "외부 CLI 협업".
 ---
 
 # bootstrap-evolving-harness
@@ -17,6 +17,7 @@ description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon 
 
 - "이 머신에 하네스 깔아줘 / 새 맥미니로 옮겨줘" → 전체 흐름(2~7단계)
 - "이거 로컬 LLM 돌릴 수 있어?" → 1~2단계만 하고 티어·근거 보고
+- "클로드 코드/제미나이 CLI를 하네스에서 불러 쓸 수 있게 해줘" → 1단계 진단 + 7단계(외부 CLI 협업)
 - "에이전트가 실패에서 배우게 하려면?" → 3~6단계 (골격 + 가드 + 주간 루프)
 - 이미 깔린 하네스 점검 → `scripts/verify_harness.sh`
 
@@ -26,9 +27,11 @@ description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon 
 <작업디렉터리>/
 ├── harness.json                  # 설치 메타(티어·시각·규칙)
 ├── config.recommended.yaml       # 티어별 hermes 설정 권고안
+├── AGENTS.md                     # 이 작업 공간 지침 (이 폴더에만 적용)
 ├── rules/                        # 규칙 + 버전 인덱스 (에이전트는 읽기만)
 │   ├── INDEX.md                  #   ID·파일·버전·상태 표 (단일 진실 공급원)
 │   ├── RULE-001-retro.md         #   회고 규칙 (선언 금지, 고정으로 종결)
+│   ├── RULE-002-external-cli.md  #   외부 CLI 호출 규칙 (범위·순차·직접 검증)
 │   └── _template.md
 ├── .learnings/                   # 실패·교정 기록 (append-only, 에이전트가 씀)
 │   ├── README.md
@@ -43,6 +46,7 @@ description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon 
 ├── staging/                      # 승격 후보 대기실 (오프라인 루프가 씀)
 │   └── README.md
 ├── scripts/guard_evals.sh        # 잠금 + sha256 무결성 검사
+├── scripts/verify_external_cli.sh # 외부 CLI 연결 확인 (고정 문자열 + 종료코드)
 └── .evals.sha256                 # evals/ 매니페스트
 ```
 
@@ -197,6 +201,8 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 5. **비밀정보를 로그에 남기지 않는다.** `.env` 값은 이름으로만 참조.
 6. **보고 첫 줄에 규칙·버전을 적는다.** 생략하면 나중에 미준수와 규칙 오류를 구분할 수 없다.
 7. **선언적 반성으로 회고를 끝내지 않는다.** 고정 수단(테스트·설정·케이스) 없는 “앞으로 주의”는 회고가 아니다.
+8. **외부 CLI의 "완료" 보고를 그대로 옮기지 않는다.** 파일·`git diff`·테스트로 직접 확인한 것만 완료다.
+   호출 범위·순차 실행·인증 확인은 `rules/RULE-002-external-cli.md` 를 따른다(7장 참고).
 
 ## 6. 진단 JSON 필드 참조
 
@@ -211,8 +217,78 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 | `tools.<name>.installed` / `version` | CLI 존재 | 설치 계획 수립 |
 | `docker.daemon_running` | Docker 실제 동작 | worktree/Docker 병렬 판단 |
 | `warnings[]` | 이미 감지된 위험 | 보고에 반드시 포함 |
+| `external_cli.detected[]` | 감지된 외부 CLI 후보(claude·agy·codex·gemini)의 경로·버전 | **설치 여부만.** 연결 아님 |
+| `external_cli.connectivity_verified` | probe 시점 항상 `false` | `verify_external_cli.sh` 로 확인해야 한다 |
+| `external_cli.parallel_recommended` | 외부 CLI 병렬 실행 권고(16GB 미만이면 false) | false면 **순차 실행** |
+| `external_cli.parallel_reason` | 그 판정의 근거(RAM) | 보고에 그대로 인용 |
 
-## 7. 트러블슈팅
+## 7. 외부 CLI 협업 — 직접 호출하고, 직접 검증한다
+
+Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 실행**해
+제한된 작업·코드 리뷰를 맡길 수 있다. Hermes 자체 모델을 바꾸지 않고, MCP를 등록하지도 않는다.
+규칙은 `rules/RULE-002-external-cli.md`(v1.0)에 있고, 생성된 하네스의 `AGENTS.md` 에도 같은 요약이 들어간다.
+
+### 7-1. 무엇에 쓰나
+- 경계가 명확한 작업: "이 파일의 실패 테스트 3개만 고쳐라", "이 diff 를 리뷰해 findings 만 적어라"
+- 다른 모델의 눈이 필요할 때 (교차 검토, 두 번째 의견)
+- 쓰지 않는 것: 판단이 사람에게 남는 일(승인·결제·전송), 말로 범위를 정할 수 없는 일("프로젝트 전체 정리")
+
+### 7-2. 진단 — 설치와 연결은 다르다
+```bash
+bash scripts/probe_env.sh -o env.json
+# → external_cli.detected[], external_cli.parallel_recommended 확인
+```
+- `detected[]` 는 **바이너리 존재와 `--version` 출력만** 본다.
+- `--version` 성공은 모델·인증 연결을 **증명하지 않는다.** `external_cli.connectivity_verified` 는 probe 에서 항상 `false` 다.
+- `external_cli.parallel_recommended=false`(RAM < 16GB 등)면 **외부 CLI를 병렬로 띄우지 않는다.**
+  동시 실행은 메모리 경합으로 모델 오류처럼 보이는 실패를 만든다.
+
+### 7-3. 로그인과 연결 확인
+- 로그인/OAuth 는 **사용자가 자기 터미널에서** 한다. 비밀번호·인증 코드를 채팅·인자·로그로 받지 않는다.
+- 연결 확인은 빈 scratch 디렉터리에서 도구를 끄고, **고정 문자열 + 종료코드 0** 으로 한다.
+
+```bash
+bash scripts/verify_external_cli.sh --list        # 후보와 설치 경로만
+bash scripts/verify_external_cli.sh --cli claude # CLAUDE_CONNECTION_OK 확인
+bash scripts/verify_external_cli.sh --cli agy    # ANTIGRAVITY_CONNECTION_OK 확인
+bash scripts/verify_external_cli.sh --all        # 설치된 후보 전부
+```
+
+내부적으로 도는 명령(직접 쳐도 된다):
+
+```bash
+cd "$SCRATCH" && claude -p 'Reply with exactly CLAUDE_CONNECTION_OK. Do not use tools or read any files.' \
+  --tools '' --max-turns 1 --no-session-persistence \
+  --setting-sources '' --strict-mcp-config --mcp-config '{"mcpServers":{}}'
+
+cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not read files or use tools.' \
+  --mode plan --print-timeout 45s
+```
+
+- 응답이 정확히 그 문자열이고 종료코드가 0 이어야 통과다. 공백만 정리하고 **완전 일치**로 본다.
+- 인증은 만료된다. 실제 작업 전에, 그리고 실패가 나면 다시 확인한다.
+- `codex`·`gemini` 는 버전마다 플래그가 다르다 → `--help` 로 확인한 뒤 `--cli <name> --cmd '<명령>' --expect <문자열>` 로 확인한다.
+
+### 7-4. 런타임 격리 (Node 래퍼가 필요한 CLI)
+일부 CLI는 특정 Node 버전을 요구한다. 그럴 때 **이 에이전트가 쓰는 Node 런타임을 바꾸지 않는다.**
+전용 래퍼·전용 런타임 경로(별도 prefix 의 node + 그 CLI만 호출하는 실행 스크립트)를 만들어
+그 CLI만 그 런타임을 쓰게 한다. 네이티브 바이너리(예: `agy`)는 래퍼가 필요 없다.
+무엇을 깔았는지 `.learnings/` 에 한 줄 남긴다(버전·설치 위치).
+
+### 7-5. 호출 규칙 (RULE-002)
+1. `--help` 먼저. 낯선 플래그로 실행하지 않는다.
+2. 작업 디렉터리·범위·최소 도구/권한을 인자로 명시. 승인 우회 플래그 금지.
+3. 8GB급/저사양은 순차 실행 (`parallel_recommended`).
+4. **"완료" 보고를 믿지 않는다.** 파일·`git diff`·테스트 출력을 직접 확인한다.
+5. 무관한 개인 문서·비밀값을 넘기지 않는다.
+6. `AGENTS.md` 는 그 작업 공간에만 적용된다. 전역 설정 파일 생성 = 연동 완료가 아니다.
+
+### 7-6. 보고에 남길 것
+외부 CLI를 썼으면 보고에 (a) 어떤 CLI(와 모델), (b) 준 작업 범위, (c) 연결 확인 통과 여부,
+(d) 오케스트레이터가 직접 확인한 증거(diff 요약·테스트 출력)를 적는다.
+"외부 CLI가 완료했다고 합니다"로 끝내지 않는다.
+
+## 8. 트러블슈팅
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
@@ -225,24 +301,28 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 
 | `rules/INDEX.md` 불일치 경고 | 규칙 파일 버전과 INDEX 행이 따로 놈 | 규칙 변경 시 같은 커밋에서 둘 다 고친다 (`verify_harness.sh` [6]) |
 | `feedback.jsonl 형식 경고` | 필드명 오타·kind 값 오류 | `kind` 는 `positive`/`correction`/`negative` 만. 한 줄 = 한 JSON |
+| `verify_external_cli.sh` 가 FAIL | 인증 만료·네트워크·CLI 업데이트로 플래그 변경 | 사용자 터미널에서 재로그인 → 다시 실행. 그래도 실패면 `<cli> --help` 로 플래그 확인 |
+| 외부 CLI 응답에 문장이 더 붙음 | 프롬프트가 "exactly" 를 강제하지 못함 | 완전 일치 실패로 처리한다. 부분 일치로 통과시키지 않는다 |
+| 외부 CLI 가 느리거나 멈춤 | 모델 응답 지연·도구 대기 | `--timeout` 올리고, `--dry-run` 으로 명령을 먼저 확인. 저사양은 병렬 금지 |
 
-## 8. 파일 맵
+## 9. 파일 맵
 
 | 파일 | 역할 |
 |---|---|
 | `scripts/probe_env.sh` | 환경 진단 → JSON (bash 3.2, jq 불필요) |
 | `scripts/init_harness.sh` | 골격 생성 + 잠금 (덮어쓰기 없음) |
 | `scripts/verify_harness.sh` | 설치 검증 |
+| `scripts/verify_external_cli.sh` | 외부 CLI 연결 확인 (`--list`/`--cli`/`--all`, 고정 문자열 + 종료코드) |
 | `templates/guard_evals.sh` | `evals/` 잠금·무결성 (`init` 이 복사) |
 | `templates/config.tier{1,2,3}.yaml` | 티어별 설정 권고안 |
 | `templates/weekly-evolution.md` | 주간 진화 루프 프롬프트 |
 | `templates/golden.example.yaml` | 좋은 골든 케이스 예시 |
 | `README.md` | 설치·사용 안내 |
 
-> `init_harness.sh` 는 위 템플릿 외에 **`rules/INDEX.md`, `rules/RULE-001-retro.md`, `rules/_template.md`,
-> `.learnings/feedback.jsonl`, `.learnings/feedback.md`** 를 직접 생성한다. (내용이 골격에 붙어 있어야 복사가 어긍나지 않는다)
+> `init_harness.sh` 는 위 템플릿 외에 **`AGENTS.md`, `rules/INDEX.md`, `rules/RULE-001-retro.md`, `rules/RULE-002-external-cli.md`, `rules/_template.md`,
+> `.learnings/feedback.jsonl`, `.learnings/feedback.md`** 를 직접 생성하고, `verify_external_cli.sh` 를 `scripts/` 로 복사한다.
 
-## 9. 하지 않는 것
+## 10. 하지 않는 것
 
 - 로컬 모델을 대신 다운로드하지 않는다(수 GB, 사용자 결정 사항).
 - crontab·시스템 설정을 임의로 바꾸지 않는다.

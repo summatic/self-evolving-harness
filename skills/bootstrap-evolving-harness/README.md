@@ -7,7 +7,7 @@
 핵심은 채점표(`evals/`)를 **실행 에이전트가 고칠 수 없게** 분리하는 것이다.
 그러지 않으면 에이전트는 실패한 테스트를 지워서 "통과"시킨다.
 
-- 버전: **v0.1.0 (초안)**
+- 버전: **v0.2.0 (초안)** — v0.2.0 에서 외부 CLI 협업(RULE-002 · `verify_external_cli.sh` · `AGENTS.md`) 추가
 - 호환: macOS(bash 3.2) · Linux · Hermes Agent · Claude Code
 - 의존성: `bash 3.2+` 만 필수. `jq`·`python3` 없이도 진단은 동작 (python3는 검증 편의용)
 
@@ -60,8 +60,9 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 
 | 명령 | 하는 일 |
 |---|---|
-| `probe_env.sh [-o env.json]` | OS·CPU·RAM·디스크·GPU·CLI를 JSON으로 진단 |
+| `probe_env.sh [-o env.json]` | OS·CPU·RAM·디스크·GPU·CLI·외부 CLI 설치를 JSON으로 진단 |
 | `init_harness.sh [DIR] [--tier N] [--dry-run] [--no-lock] [--force]` | 골격 생성 + `evals/` 잠금 (기존 파일 유지) |
+| `verify_external_cli.sh [--list] [--cli N] [--all] [--dry-run]` | 외부 CLI 실제 연결 확인 (고정 문자열 + 종료코드) |
 | `DIR/scripts/guard_evals.sh snapshot\|lock\|unlock\|status\|verify\|run -- CMD` | 채점표 보호 |
 | `verify_harness.sh [DIR]` | 설치 상태 검사 (실패 시 종료코드 1) |
 
@@ -88,11 +89,13 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 
 ```
 ~/agent-harness/
-├── harness.json                # tier, 생성시각, 규칙
+├── harness.json                # tier, 생성시각, 규칙, external_cli 설정
 ├── config.recommended.yaml     # 이 머신용 설정 권고안
+├── AGENTS.md                   # 이 작업 공간 지침 (이 폴더에만 적용)
 ├── rules/                      # 규칙 + 버전 인덱스 (에이전트는 읽기만)
 │   ├── INDEX.md                #   ID · 파일 · 버전 · 상태 표
 │   ├── RULE-001-retro.md       #   회고 규칙 (선언 금지)
+│   ├── RULE-002-external-cli.md #   외부 CLI 호출 규칙
 │   └── _template.md
 ├── .learnings/                 # 실패·교정 기록 (에이전트가 추가만)
 │   ├── README.md
@@ -107,6 +110,7 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 ├── staging/                    # 승격 후보 대기실
 │   └── README.md
 ├── scripts/guard_evals.sh      # 잠금 + sha256 무결성
+├── scripts/verify_external_cli.sh # 외부 CLI 연결 확인
 └── .evals.sha256               # 매니페스트
 ```
 
@@ -149,6 +153,60 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 
 ---
 
+## 5-2. 외부 CLI 협업 (선택)
+
+Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 직접 호출**해
+제한된 작업·코드 리뷰를 맡긴다. Hermes 모델을 바꾸거나 MCP를 등록하는 방식이 아니다.
+규칙은 `rules/RULE-002-external-cli.md`(v1.0), 같은 내용이 하네스의 `AGENTS.md` 에도 들어간다.
+
+### 설치 확인과 연결 확인은 다르다
+
+```bash
+bash scripts/probe_env.sh -o env.json     # external_cli.detected[] / parallel_recommended
+bash scripts/verify_external_cli.sh --list
+```
+
+- `detected[]` 는 바이너리 존재와 `--version` 만 본다. **연결 증거가 아니다.**
+- `connectivity_verified` 는 probe 에서 항상 `false` 다.
+
+### 실제 연결 확인 (고정 문자열 + 종료코드)
+
+```bash
+bash scripts/verify_external_cli.sh --cli claude   # → CLAUDE_CONNECTION_OK
+bash scripts/verify_external_cli.sh --cli agy      # → ANTIGRAVITY_CONNECTION_OK
+bash scripts/verify_external_cli.sh --all
+```
+
+스크립트가 도는 명령:
+
+```bash
+cd "$SCRATCH" && claude -p 'Reply with exactly CLAUDE_CONNECTION_OK. Do not use tools or read any files.' \
+  --tools '' --max-turns 1 --no-session-persistence \
+  --setting-sources '' --strict-mcp-config --mcp-config '{"mcpServers":{}}'
+
+cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not read files or use tools.' \
+  --mode plan --print-timeout 45s
+```
+
+- **로그인은 사용자가 자기 터미널에서.** 비밀번호·OAuth 코드를 채팅으로 받지 않는다.
+- 인증은 만료된다 → 실제 작업 전에 다시 확인한다.
+- `codex`·`gemini` 는 버전마다 플래그가 달라 `--help` 확인 후 `--cmd`/`--expect` 로 확인한다.
+- Node 래퍼가 필요한 CLI는 **전용 런타임으로 격리**하고, 이 하네스의 Node 런타임은 건드리지 않는다.
+
+### 호출할 때 (RULE-002)
+
+| 규칙 | 이유 |
+|---|---|
+| `--help` 먼저 | 버전이 바뀌면 플래그도 바뀐다 |
+| 작업 디렉터리·범위·최소 도구를 인자로 | "알아서 전체"는 검증 불가 |
+| 승인 우회 플래그 금지 | 승인은 사용자 권한이다 |
+| 저사양은 순차 실행 | 메모리 경합 → 모델 오류처럼 보이는 실패 |
+| **"완료" 보고를 믿지 않고 파일·diff·테스트 확인** | 외부 CLI는 자기 작업을 자기가 채점한다 |
+| 무관한 개인 문서·비밀값 안 넘김 | 넘긴 것은 되돌릴 수 없다 |
+| `AGENTS.md` 는 그 작업 공간에만 | 전역 설정 파일 생성 ≠ 연동 완료 |
+
+---
+
 ## 6. 자주 겪는 일
 
 | 증상 | 해결 |
@@ -159,6 +217,8 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 | `rules/INDEX.md 불일치` 경고 | 규칙 파일 `version:` 과 INDEX 행을 같은 커밋에서 고친다 |
 | `hermes CLI 없음` 경고 | Claude Code만 쓰면 무시 |
 | `nvidia-smi는 있는데 GPU 목록이 비어 있음` | 드라이버/컨테이너 GPU 전달(`--gpus all`) 확인 |
+| `verify_external_cli.sh` FAIL | 재로그인(사용자 터미널) → 재실행 → `<cli> --help` 로 플래그 확인 |
+| 외부 CLI 응답이 기대 문자열과 다름 | 완전 일치 실패로 처리. 부분 일치로 통과시키지 않는다 |
 
 ---
 
@@ -178,10 +238,11 @@ rm -rf ~/.hermes/skills/bootstrap-evolving-harness
 
 | 경로 | 역할 |
 |---|---|
-| `SKILL.md` | 에이전트가 읽는 실행 지침 (티어 규칙·안전 규칙·보고 형식) |
+| `SKILL.md` | 에이전트가 읽는 실행 지침 (티어 규칙·안전 규칙·외부 CLI·보고 형식) |
 | `scripts/probe_env.sh` | 환경 진단 → JSON |
 | `scripts/init_harness.sh` | 골격 생성 + 잠금 |
 | `scripts/verify_harness.sh` | 설치 검증 |
+| `scripts/verify_external_cli.sh` | 외부 CLI 연결 확인 (고정 문자열 + 종료코드) |
 | `templates/guard_evals.sh` | `evals/` 잠금·무결성 (하네스로 복사됨) |
 | `templates/config.tier1.yaml` | 저사양 권고안 |
 | `templates/config.tier2.yaml` | Apple Silicon 권고안 |
@@ -197,5 +258,6 @@ rm -rf ~/.hermes/skills/bootstrap-evolving-harness
 - crontab·시스템 설정 변경
 - 골든 케이스 자동 창작 (사용자가 OK한 실제 작업에서만)
 - `evals/` 자동 승격
+- 외부 CLI 로그인 대행 (비밀번호·OAuth 코드를 대신 받지 않는다)
 
-이 네 가지는 의도적으로 비워둔 자리다.
+이 다섯 가지는 의도적으로 비워둔 자리다.
