@@ -19,6 +19,7 @@ description: Diagnose any machine's hardware and tooling (macOS / Apple Silicon 
 - "이거 로컬 LLM 돌릴 수 있어?" → 1~2단계만 하고 티어·근거 보고
 - "클로드 코드/제미나이 CLI를 하네스에서 불러 쓸 수 있게 해줘" → 1단계 진단 + 7단계(외부 CLI 협업)
 - "에이전트가 실패에서 배우게 하려면?" → 3~6단계 (골격 + 가드 + 주간 루프)
+- "내 second brain(지식 저장소)이랑 같이 쓰고 싶다" → 8장 (지식 저장소 연동)
 - 이미 깔린 하네스 점검 → `scripts/verify_harness.sh`
 
 ## 2. 산출물
@@ -226,7 +227,7 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 
 Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 실행**해
 제한된 작업·코드 리뷰를 맡길 수 있다. Hermes 자체 모델을 바꾸지 않고, MCP를 등록하지도 않는다.
-규칙은 `rules/RULE-002-external-cli.md`(v1.0)에 있고, 생성된 하네스의 `AGENTS.md` 에도 같은 요약이 들어간다.
+규칙은 `rules/RULE-002-external-cli.md`(v1.1)에 있고, 생성된 하네스의 `AGENTS.md` 에도 같은 요약이 들어간다.
 
 ### 7-1. 무엇에 쓰나
 - 경계가 명확한 작업: "이 파일의 실패 테스트 3개만 고쳐라", "이 diff 를 리뷰해 findings 만 적어라"
@@ -288,7 +289,42 @@ cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not re
 (d) 오케스트레이터가 직접 확인한 증거(diff 요약·테스트 출력)를 적는다.
 "외부 CLI가 완료했다고 합니다"로 끝내지 않는다.
 
-## 8. 트러블슈팅
+## 8. Second Brain / 지식 저장소 연동
+
+하네스는 사용자의 **Git 기반 지식 저장소**("second brain", 예: `~/second-brain`, `<knowledge-repo>`)와
+**나란히** 쓰도록 설계됐다. 지식 저장소는 원본(노트·문서·회의록)이 사는 곳이고,
+하네스는 그 옆에서 **영구 기억(`.learnings/`)·규칙(`rules/`)·채점표(`evals/`)·승격 대기(`staging/`)** 를 맡는다.
+
+```
+~/agent-harness/      # 하네스 — 영구 기억 · 규칙 · 채점표 · 승격 대기
+~/second-brain/       # 사용자의 지식 원본 (Git) — 하네스는 읽고, 필요할 때만 고친다
+```
+
+**하네스 자산을 지식 저장소 안으로 옮기지 않는다.** 반대로 지식 원본을 `evals/`·`.learnings/` 에 복제하지도 않는다.
+
+### 8-1. 읽기
+- 시작은 그 저장소의 `README.md`. 폴더 구조·문서 규칙·인덱스를 거기서 파악한다.
+- 질문이 오면 **관련 문서만** 검색·열람한다(`grep`/`rg`, 인덱스·목차 파일). 전체 문서를 컨텍스트에 밀어 넣지 않는다.
+- 문서가 오래됐을 수 있다. 코드·설정과 어긋나면 문서가 아니라 **현재 상태**를 근거로 보고한다.
+
+### 8-2. 쓰기
+- 편집 전에 저장소 지침(`CLAUDE.md` / `AGENTS.md`)과 `git status` 를 확인한다.
+  지침이 없으면 사용자에게 묻고, `git status` 가 깨끗하지 않으면 **남의 변경을 건드리지 않는다.**
+- 편집은 요청받은 문서 범위까지. 대량 이동·이름 변경·포맷 일괄 변환은 별도 승인 사항이다.
+- 외부 CLI·서브에이전트에 지식 저장소 작업을 맡겼다면, 그 보고 대신 `git diff` 를 직접 읽어 확인한다(7장, RULE-002).
+
+### 8-3. git 상태
+- `commit`·`push`·`pull`·`merge`·`rebase`, 무관한 변경의 폐기(`git checkout -- .`, `git reset --hard`, `git clean`)는
+  **사용자가 그 작업을 명시적으로 요청했을 때만** 한다. "문서 정리해줘"는 커밋 요청이 아니다.
+- 커밋을 요청받으면 메시지·범위를 먼저 보여주고, 섞인 변경이 있으면 나눠 커밋할지 묻는다.
+- 원격과 갈라졌을 때(`pull` 필요) 임의로 맞추지 않는다. 충돌 해결·강제 푸시는 사람이 결정한다.
+
+### 8-4. 경로·이름은 사용자마다 다르다
+- 스킬 기본값에 특정 저장소 이름·경로를 넣지 않는다. 사용자가 알려 준 경로만 하네스 `AGENTS.md` 에 적는다.
+- 경로를 모르면 추측해서 `~/second-brain` 을 만들지 않는다. 물어본다.
+- 같은 규칙이 생성되는 `AGENTS.md` 와 `rules/RULE-002-external-cli.md`(v1.1) 에 요약으로 들어간다.
+
+## 9. 트러블슈팅
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
@@ -305,7 +341,7 @@ cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not re
 | 외부 CLI 응답에 문장이 더 붙음 | 프롬프트가 "exactly" 를 강제하지 못함 | 완전 일치 실패로 처리한다. 부분 일치로 통과시키지 않는다 |
 | 외부 CLI 가 느리거나 멈춤 | 모델 응답 지연·도구 대기 | `--timeout` 올리고, `--dry-run` 으로 명령을 먼저 확인. 저사양은 병렬 금지 |
 
-## 9. 파일 맵
+## 10. 파일 맵
 
 | 파일 | 역할 |
 |---|---|
@@ -322,9 +358,10 @@ cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not re
 > `init_harness.sh` 는 위 템플릿 외에 **`AGENTS.md`, `rules/INDEX.md`, `rules/RULE-001-retro.md`, `rules/RULE-002-external-cli.md`, `rules/_template.md`,
 > `.learnings/feedback.jsonl`, `.learnings/feedback.md`** 를 직접 생성하고, `verify_external_cli.sh` 를 `scripts/` 로 복사한다.
 
-## 10. 하지 않는 것
+## 11. 하지 않는 것
 
 - 로컬 모델을 대신 다운로드하지 않는다(수 GB, 사용자 결정 사항).
 - crontab·시스템 설정을 임의로 바꾸지 않는다.
 - `evals/` 를 "일단 채워 넣지" 않는다. 골든 케이스는 **사용자가 OK한 실제 작업**에서만 나온다.
 - 사양이 애매할 때 추측으로 티어를 올리지 않는다. 낮게 잡고 근거를 남기는 편이 안전하다.
+- 사용자의 지식 저장소를 요청 없이 커밋·푸시·정리하지 않는다.

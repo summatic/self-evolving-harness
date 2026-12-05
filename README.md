@@ -120,7 +120,32 @@ bash $SKILL/scripts/verify_external_cli.sh --all   # 실제 연결: 고정 문�
 - 로그인/OAuth 는 사용자가 자기 터미널에서 한다. 비밀번호·인증 코드를 채팅으로 받지 않는다.
 - 8GB급/저사양 호스트는 **순차 실행**. `probe_env.sh` 의 `external_cli.parallel_recommended` 를 따른다.
 - 외부 CLI가 "완료"라고 해도 **파일·`git diff`·테스트 출력을 직접 확인**한 것만 완료다.
-- 호출 규칙은 `rules/RULE-002-external-cli.md`(v1.0), 하네스의 `AGENTS.md` 에도 요약이 들어간다.
+- 호출 규칙은 `rules/RULE-002-external-cli.md`(v1.1), 하네스의 `AGENTS.md` 에도 요약이 들어간다.
+
+## Second Brain / 지식 저장소 연동
+
+하네스는 사용자의 **Git 기반 지식 저장소**(이하 "second brain", 예: `~/second-brain`, `<knowledge-repo>`)와
+**나란히** 쓰도록 설계됐다. 지식 저장소는 원본(노트·문서·회의록)이 사는 곳이고,
+하네스는 그 옆에서 **영구 기억·규칙·채점표·학습 기록**을 맡는다. 두 역할을 한 폴더에 섞지 않는다.
+
+```
+~/agent-harness/      # 영구 기억(.learnings/) · 규칙(rules/) · 채점표(evals/) · 승격 대기(staging/)
+~/second-brain/       # 사용자의 지식 원본 (Git) — 하네스는 읽고, 필요할 때만 고친다
+```
+
+- 지식 저장소에는 사용자의 문서만 둔다. 하네스의 `.learnings/`·`rules/`·`evals/`, 스킬 폴더(`~/.claude/skills` 등)를 지식 저장소 안으로 옮기지 않는다.
+- 하네스의 `AGENTS.md` 는 **그 작업 공간**의 지침이다. 지식 저장소의 `CLAUDE.md`/`AGENTS.md` 를 대신하지 않는다.
+
+### 지식 저장소를 다루는 3원칙
+
+1. **먼저 `README.md`.** 저장소 `README.md` 로 구조를 파악하고, 질문에는 **관련 문서만** 검색·열람한다.
+   전체를 훑어 컨텍스트에 밀어 넣지 않는다.
+2. **수정 전 확인, 수정 후 `git diff`.** 편집 전에 저장소 지침(`CLAUDE.md` / `AGENTS.md`)과 `git status` 를 확인한다.
+   외부 CLI나 서브에이전트가 고쳤다고 하면 그 말 대신 `git diff` 를 직접 읽는다.
+3. **git 상태는 사용자 몫.** 요청받지 않은 `commit`·`push`·`pull`·`merge`, 무관한 변경의 폐기
+   (`git checkout -- .`, `git reset --hard`, `git clean`)는 하지 않는다. 문서 정리도 요청 범위까지만 한다.
+
+같은 원칙이 생성되는 `AGENTS.md` 와 `rules/RULE-002-external-cli.md` 에도 요약으로 들어간다.
 
 ## 사양 티어
 
@@ -175,8 +200,9 @@ python3 run_bench.py --audit        # 개인정보·저작권 문구 검사
 - 골든 케이스 자동 창작 (사용자가 OK한 실제 작업에서만)
 - `evals/` 자동 승격
 - 외부 CLI 로그인 대행 (비밀번호·OAuth 코드를 대신 받지 않는다)
+- 지식 저장소를 요청 없이 커밋·푸시·정리하는 일
 
-이 다섯 가지는 의도적으로 비워둔 자리다.
+이 여섯 가지는 의도적으로 비워둔 자리다.
 
 ## 라이선스
 

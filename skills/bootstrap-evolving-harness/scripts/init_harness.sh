@@ -9,7 +9,7 @@
 #   <DIR>/staging/README.md           승격 후보(패치·테스트) 대기실
 #   <DIR>/rules/INDEX.md             규칙 + 버전 인덱스 (RULE-001, RULE-002)
 #   <DIR>/rules/RULE-001-retro.md     회고 규칙 (선언 금지, 고정으로 종결)
-#   <DIR>/rules/RULE-002-external-cli.md  외부 CLI 호출 규칙 (제한 범위·순차·직접 검증)
+#   <DIR>/rules/RULE-002-external-cli.md  외부 CLI 호출 규칙 (제한 범위·순차·직접 검증·지식 저장소 위생)
 #   <DIR>/AGENTS.md                   이 작업 공간 지침 (이 폴더에만 적용)
 #   <DIR>/scripts/guard_evals.sh      evals/ 잠금·무결성 검사
 #   <DIR>/scripts/verify_external_cli.sh  외부 CLI 연결 확인 (고정 문자열 + 종료코드)
@@ -318,7 +318,7 @@ RULE: RULE-001 v1.0, RULE-002 v1.2
 | ID | 파일 | 버전 | 마지막 변경 | 적용 범위 | 상태 |
 |---|---|---|---|---|---|
 | RULE-001 | rules/RULE-001-retro.md | v1.0 | 2026-12-05 | 모든 실패 회고 | active |
-| RULE-002 | rules/RULE-002-external-cli.md | v1.0 | 2026-12-05 | 외부 CLI 호출 작업 | active |
+| RULE-002 | rules/RULE-002-external-cli.md | v1.1 | 2026-12-05 | 외부 CLI 호출·지식 저장소 작업 | active |
 
 ## 왜 버전을 적나
 - **규칙 미준수**와 **규칙 오류**를 구분하기 위해서다. 보고에 `v1.2를 읽고 수행`이 적혀 있으면,
@@ -388,9 +388,9 @@ create_file "$ROOT/rules/RULE-002-external-cli.md" 644 <<'MD'
 ---
 id: RULE-002
 title: "외부 CLI는 제한된 작업에만 쓰고, 보고를 그대로 믿지 않는다"
-version: v1.0
+version: v1.1
 updated: 2026-12-05
-applies_to: "외부 CLI(Claude Code, Antigravity 등)를 호출하는 모든 작업"
+applies_to: "외부 CLI(Claude Code, Antigravity 등)를 호출하는 작업, 사용자의 지식 저장소(second brain)를 고치는 작업"
 status: active
 ---
 
@@ -412,11 +412,18 @@ status: active
    `--version` 성공이나 바이너리 존재를 연결로 치지 않는다. 인증은 만료되므로 작업 전에 다시 확인한다.
 8. **작업 공간 지침은 그 작업 공간에만.** `AGENTS.md`(또는 동등한 지침 파일)는 그 폴더의 규칙이다.
    모든 프로필·폴더에 자동 적용된다고 가정하지 않는다. 전역 설정 파일을 만든 것만으로 연동이 끝난 것도 아니다.
+9. **지식 저장소(second brain)를 건드릴 때.** 사용자의 Git 기반 지식 저장소(`~/second-brain`, `<knowledge-repo>` 등)를
+   대상으로 호출할 때는 (a) 저장소 `README.md` 로 구조를 파악하고 관련 문서만 넘긴다(전체 덤프 금지),
+   (b) 호출 전 `CLAUDE.md`/`AGENTS.md` 와 `git status`, 호출 후 `git diff` 를 직접 확인한다,
+   (c) 요청 없는 `commit`·`push`·`pull`·`merge`·무관한 변경 폐기는 하지 않는다. 호출자는 "정리했다"를 커밋 허가로 해석하지 않는다.
 
 ## 예시
 - 좋은 예:
   `cd "$WORK" && claude -p 'src/parser.py 의 실패 테스트 3개만 고쳐라. 다른 파일 수정 금지. 수정 후 pytest tests/test_parser.py 출력을 붙여라.' --tools 'Read,Edit,Bash' ...`
   → 끝난 뒤 오케스트레이터가 `git diff` 와 테스트 출력을 직접 확인
+- 좋은 예 (지식 저장소):
+  `rg -l '온보딩' docs/ | head -5` 로 관련 문서만 찾아 읽고, 수정 후 `git -C <knowledge-repo> diff` 로 확인.
+  → `commit` 은 사용자가 요청했을 때만, 변경 범위를 보여준 뒤
 - 나쁜 예:
   `claude -p '프로젝트 전체 정리해줘' --dangerously-skip-permissions`
   → 범위·권한·검증 셋 다 없음
@@ -441,7 +448,7 @@ create_file "$ROOT/AGENTS.md" 644 <<'MD'
 - `.learnings/` 는 append-only. 지우지 않는다.
 - `staging/` 에 후보를 만드는 것까지가 에이전트 몫이고, **승격은 사람이** 한다.
 
-## 외부 CLI 협업 (RULE-002 v1.0)
+## 외부 CLI 협업 (RULE-002 v1.1)
 Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 직접 호출**해
 제한된 작업·코드 리뷰를 맡길 수 있습니다. Hermes 자체 모델을 바꾸거나 MCP를 등록하는 방식이 아닙니다.
 
@@ -452,6 +459,16 @@ Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도�
 5. 무관한 개인 문서·비밀값을 넘기지 않는다.
 6. 연결 확인: `bash scripts/verify_external_cli.sh --all` — 로그인은 사용자가 자기 터미널에서 한다.
 7. Node 래퍼가 필요한 CLI는 전용 런타임으로 격리하고 이 하네스의 Node 런타임은 건드리지 않는다.
+
+## Second Brain / 지식 저장소 (RULE-002 9항)
+사용자의 Git 기반 지식 저장소(`~/second-brain`, `<knowledge-repo>` 등)를 함께 다룰 때:
+
+1. 시작은 그 저장소의 `README.md` — 구조를 파악하고, 질문에는 **관련 문서만** 검색·열람한다.
+2. 수정 전에 저장소 지침(`CLAUDE.md` / `AGENTS.md`)과 `git status` 를 확인한다.
+   외부 CLI·서브에이전트가 고쳤다고 하면 그 보고 대신 `git diff` 를 직접 읽는다.
+3. `commit`·`push`·`pull`·`merge`, 무관한 변경 폐기(`git checkout -- .`, `git reset --hard`, `git clean`)는
+   **사용자가 명시적으로 요청했을 때만** 한다. "문서 정리해줘"는 커밋 요청이 아니다.
+4. 하네스 자산(`.learnings/`·`rules/`·`evals/`)은 지식 저장소 밖에 둔다. 이 파일의 지침은 지식 저장소의 지침을 대신하지 않는다.
 MD
 
 create_file "$ROOT/staging/README.md" 644 <<'MD'

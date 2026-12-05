@@ -157,7 +157,7 @@ bash ~/.hermes/skills/bootstrap-evolving-harness/scripts/verify_harness.sh ~/age
 
 Claude Code(`claude`), Antigravity(`agy`) 같은 외부 CLI를 **터미널 도구로 직접 호출**해
 제한된 작업·코드 리뷰를 맡긴다. Hermes 모델을 바꾸거나 MCP를 등록하는 방식이 아니다.
-규칙은 `rules/RULE-002-external-cli.md`(v1.0), 같은 내용이 하네스의 `AGENTS.md` 에도 들어간다.
+규칙은 `rules/RULE-002-external-cli.md`(v1.1), 같은 내용이 하네스의 `AGENTS.md` 에도 들어간다.
 
 ### 설치 확인과 연결 확인은 다르다
 
@@ -204,6 +204,42 @@ cd "$SCRATCH" && agy -p 'Reply with exactly ANTIGRAVITY_CONNECTION_OK. Do not re
 | **"완료" 보고를 믿지 않고 파일·diff·테스트 확인** | 외부 CLI는 자기 작업을 자기가 채점한다 |
 | 무관한 개인 문서·비밀값 안 넘김 | 넘긴 것은 되돌릴 수 없다 |
 | `AGENTS.md` 는 그 작업 공간에만 | 전역 설정 파일 생성 ≠ 연동 완료 |
+
+---
+
+## 5-3. Second Brain / 지식 저장소 연동 (선택)
+
+하네스는 사용자의 **Git 기반 지식 저장소**("second brain", 예: `~/second-brain`, `<knowledge-repo>`)와
+**나란히** 쓰도록 설계됐다. 지식 저장소는 원본 노트·문서가 사는 곳이고,
+하네스는 그 옆에서 **영구 기억·규칙·채점표·학습 기록**을 맡는다. 둘을 한 폴더에 섞지 않는다.
+
+```
+~/agent-harness/      # 영구 기억(.learnings/) · 규칙(rules/) · 채점표(evals/) · 승격 대기(staging/)
+~/second-brain/       # 사용자의 지식 원본 (Git) — 하네스는 읽고, 필요할 때만 고친다
+```
+
+### 3원칙
+
+1. **먼저 `README.md`.** 지식 저장소 `README.md` 로 구조를 파악하고, 질문에는 **관련 문서만** 검색·열람한다.
+   전체를 훑어 컨텍스트에 밀어 넣지 않는다. (문서 수가 많은 저장소에서 토큰과 정확도가 같이 나빠진다)
+2. **수정 전 확인, 수정 후 `git diff`.** 편집 전에 저장소 지침(`CLAUDE.md` / `AGENTS.md`)과 `git status` 를 확인한다.
+   외부 CLI·서브에이전트가 고쳤다고 하면 그 보고 대신 `git diff` 를 직접 읽어 확인한다(RULE-002 5항).
+3. **git 상태는 사용자 몫.** 요청받지 않은 `commit`·`push`·`pull`·`merge`, 무관한 변경의 폐기
+   (`git checkout -- .`, `git reset --hard`, `git clean`)는 하지 않는다. 문서 정리도 요청 범위까지만 한다.
+
+### 하네스 `AGENTS.md` 에 넣을 최소 문구
+
+지식 저장소 경로를 알면 하네스의 `AGENTS.md` 에 아래 네 줄만 붙여도 된다. 경로가 아직 없으면 넣지 않는다.
+
+```markdown
+## 지식 저장소 (second brain)
+- 원본: `~/second-brain` (또는 `<knowledge-repo>`)
+- 시작은 `README.md` — 구조 파악 후 질문에 필요한 문서만 검색·열람
+- 수정 전 `CLAUDE.md`/`AGENTS.md` 와 `git status`, 수정 후 `git diff` 직접 확인
+- 요청 없는 commit·push·pull·merge·변경 폐기는 하지 않는다
+```
+
+경로·저장소 이름은 사용자마다 다르므로 스킬 기본값으로 넣지 않는다. 사용자가 자기 경로를 줄 때만 채운다.
 
 ---
 
@@ -259,5 +295,6 @@ rm -rf ~/.hermes/skills/bootstrap-evolving-harness
 - 골든 케이스 자동 창작 (사용자가 OK한 실제 작업에서만)
 - `evals/` 자동 승격
 - 외부 CLI 로그인 대행 (비밀번호·OAuth 코드를 대신 받지 않는다)
+- 지식 저장소를 요청 없이 커밋·푸시·정리하는 일
 
-이 다섯 가지는 의도적으로 비워둔 자리다.
+이 여섯 가지는 의도적으로 비워둔 자리다.
