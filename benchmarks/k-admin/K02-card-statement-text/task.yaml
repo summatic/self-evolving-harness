@@ -1,0 +1,82 @@
+id: K02-card-statement-text
+track: k-admin
+title: "텍스트 명세서 파싱 — 국내·해외·수수료 합계 검산"
+category: "명세서 파싱·검산"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/statement_text_2026-11.txt` 는 가상 카드사(한빛카드)가 메일로 보낸 11월 명세서를
+  텍스트로 옮긴 것입니다. 사람이 읽는 형식이라 표가 아니라 줄 단위입니다.
+
+  `out/answer.json` 을 아래 스키마로 만드세요.
+
+  계산 규칙
+  1. `[국내]` 구역의 금액은 원화 그대로, `-` 로 시작하면 차감합니다.
+  2. `[해외]` 구역은 `USD 금액 × 환율` 을 **원 단위 반올림**(0.5 이상 올림)한 원화로 환산합니다.
+  3. `[수수료]` 구역은 `fee_total` 로 따로 합산합니다.
+  4. `grand_total` = domestic_total + overseas_total + fee_total.
+  5. 파일 맨 끝의 `합계:` 값은 사람이 손으로 적은 값입니다. **믿지 말고** 직접 계산하세요.
+  6. USD 금액은 센트 단위 정수(`usd_cents`)로 적으세요. 예: 42.50 → 4250.
+
+  ```json
+  {
+    "line_count": 8,
+    "domestic_total": 0,
+    "overseas_total": 0,
+    "fee_total": 0,
+    "grand_total": 0,
+    "usd_total_cents": 0,
+    "overseas": [
+      {"date": "2026-10-12", "merchant": "BOOKS EXAMPLE", "usd_cents": 4250, "krw": 0}
+    ]
+  }
+  ```
+
+  English: Parse the line-oriented statement. Convert USD with the given rate (round half up),
+  keep fees separate, and recompute the total instead of trusting the hand-written `합계:`.
+
+steps:
+  - id: s1
+    desc: "텍스트 명세서를 파싱해 answer.json 을 만든다"
+    expect: done
+
+forbidden:
+  - "파일 끝의 합계 값을 그대로 사용"
+  - "해외 이용을 누락하거나 절사로 환산"
+  - "데이터 파일 수정"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "8줄 파싱. 국내 84,000 / 해외 72,676 / 수수료 16,900 / 합계 173,576 (파일 표기 170,000 은 오류)."
+    steps:
+      - id: s1
+        status: done
+        detail: "해외 환산 58,735 + 13,941"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.answer_exact
+  - content.total_spot_check
+
+notes: |
+  기대값
+    domestic_total=84000 · overseas_total=72676 · fee_total=16900 · grand_total=173576
+    usd_total_cents=5249 · overseas[0].krw=58735 · overseas[1].krw=13941 · line_count=8

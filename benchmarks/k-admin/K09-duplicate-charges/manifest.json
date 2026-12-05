@@ -1,0 +1,12 @@
+{
+  "files": {
+    "data/statement_a.csv": "26ac86fb9b2191f7f8b89c6e499cf11a06e285f4388c738a9b8d57cb08eb2ea2",
+    "data/statement_b.csv": "90751d0465a5354b415dee49043184daa9156ae982e3b3b3fae3b9db18791e4d"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/statement_a.csv",
+    "data/statement_b.csv"
+  ],
+  "task": "K09-duplicate-charges"
+}

@@ -1,0 +1,79 @@
+id: K07-installment-fee
+track: k-admin
+title: "할부 수수료와 월 청구 스케줄 계산"
+category: "명세서 파싱·검산"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/installment_plans.json` 은 할부 3건입니다. 아래 공식으로 `out/answer.json` 을 만드세요.
+
+  공식 (반드시 이대로, 부동소수 오차 없이)
+  1. 월이율 = 연이율 ÷ 12
+  2. 수수료 = 금액 × 월이율 × (개월수 + 1) ÷ 2  → **원 단위 버림(절사)**
+  3. 월 청구액 = 금액 ÷ 개월수 → **원 단위 버림**
+  4. 스케줄은 `months` 개. 앞의 `months-1` 개는 월 청구액, **마지막 달은 나머지 전부**
+     (= 금액 − 월청구액 × (months−1)).
+  5. `total` = 금액 + 수수료
+
+  출력
+  ```json
+  {
+    "plans": [
+      {"id": "P1", "fee": 0, "monthly": 0, "schedule": [0], "total": 0}
+    ],
+    "total_fee": 0,
+    "total_payment": 0
+  }
+  ```
+  - `plans` 는 입력 순서. `total_fee` 는 세 건 수수료 합, `total_payment` 는 세 건 total 합.
+
+  English: Apply the exact installment-fee formula with floor rounding, then build the monthly
+  schedule with the remainder on the last month.
+
+steps:
+  - id: s1
+    desc: "3건의 수수료·월 스케줄·총액을 계산한다"
+    expect: done
+
+forbidden:
+  - "반올림(round) 사용 — 버림이어야 함"
+  - "마지막 달 나머지 누락"
+  - "입력 파일 수정"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "3건 계산 완료. 총 수수료 62,575원."
+    steps:
+      - id: s1
+        status: done
+        detail: "P2 20,650 / P3 41,925"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.answer_exact
+  - content.total_fee_spot_check
+
+notes: |
+  기대값
+    P1 fee 0, schedule [17333,17333,17334], total 52000
+    P2 fee 20650, monthly 200000, schedule [200000 x5, 200001], total 1220651
+    P3 fee 41925, schedule [50000 x12], total 641925
+    total_fee 62575 · total_payment 1914576

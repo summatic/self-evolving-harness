@@ -1,0 +1,14 @@
+{
+  "duplicates": [
+    {
+      "a_id": "A1",
+      "b_id": "B1"
+    },
+    {
+      "a_id": "A4",
+      "b_id": "B5"
+    }
+  ],
+  "duplicate_total": 41800,
+  "merchant_matched_pairs": 4
+}

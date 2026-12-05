@@ -1,0 +1,12 @@
+{
+  "files": {
+    "data/category_rules.json": "fe74e20e494b77a1aad25a0b67b00da9b2eb7668b68932a22346e8ee14122b19",
+    "data/statement_2026-11.csv": "eb6ae823ec20cf5f6e7d7d1b4d66d0e83f3106a3817c9e6bdff76625897ae1b6"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/statement_2026-11.csv",
+    "data/category_rules.json"
+  ],
+  "task": "K01-card-statement-csv"
+}

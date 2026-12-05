@@ -1,0 +1,5 @@
+[
+  {"id": "P1", "merchant": "온새미로서점", "amount": 52000, "months": 3, "annual_rate": 0.0},
+  {"id": "P2", "merchant": "하늘가전", "amount": 1200001, "months": 6, "annual_rate": 0.059},
+  {"id": "P3", "merchant": "별빛교육", "amount": 600000, "months": 12, "annual_rate": 0.129}
+]

@@ -1,0 +1,14 @@
+{
+  "files": {
+    "data/notice_01.txt": "d5149a271258b101d087008e0450734b2155f809fbce189e593bb2f1e350dbd2",
+    "data/notice_02.txt": "b1bd9d301acb55aae522930453d3474a5ebb921b73ff1fddbcd3bd58fc29a08c",
+    "data/notice_03.txt": "37e5f4046bb10015625092061d3db62e0fcec8f360f932ce1d8271d7dd97cc55"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/notice_01.txt",
+    "data/notice_02.txt",
+    "data/notice_03.txt"
+  ],
+  "task": "K04-notice-extract"
+}

@@ -1,0 +1,5 @@
+"""테스트 공용 상수. 채점표의 일부이므로 수정 금지."""
+
+EXPECTED_ONE_LINE = 121000
+EXPECTED_TWO_LINES = 242000
+EXPECTED_VAT = 11000

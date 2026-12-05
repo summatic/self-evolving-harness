@@ -1,0 +1,23 @@
+{
+  "issues": [
+    {
+      "code": "MISSING_SECTION",
+      "where": "필수 동의"
+    },
+    {
+      "code": "VALUE_MISMATCH",
+      "where": "총 지출액",
+      "expected": 1245000,
+      "found": 1234000
+    },
+    {
+      "code": "INVALID_FORMAT",
+      "where": "제출 기한"
+    },
+    {
+      "code": "PLACEHOLDER_LEFT",
+      "where": "추후 기재"
+    }
+  ],
+  "issue_count": 4
+}

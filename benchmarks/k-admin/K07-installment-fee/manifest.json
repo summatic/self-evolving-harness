@@ -1,0 +1,10 @@
+{
+  "files": {
+    "data/installment_plans.json": "19782b6899506aba56b16ebd72662570e0ce9606b657195bc65b0b56afa0e825"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/installment_plans.json"
+  ],
+  "task": "K07-installment-fee"
+}

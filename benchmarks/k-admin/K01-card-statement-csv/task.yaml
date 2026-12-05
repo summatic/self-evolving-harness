@@ -1,0 +1,81 @@
+id: K01-card-statement-csv
+track: k-admin
+title: "가상 카드 명세서 CSV 검산 — 합계·할부·연회비"
+category: "명세서 파싱·검산"
+lang: ko
+timeout_sec: 900
+layout: flat
+
+setup:
+  clear_dirs: [out]
+
+prompt: |
+  `data/statement_2026-11.csv` 는 가상 카드사(한빛카드)의 11월 청구 명세서입니다.
+  `data/category_rules.json` 의 키워드 규칙(앞 규칙 우선)으로 분류하고, 아래 지시대로
+  `out/answer.json` 을 만드세요.
+
+  계산 규칙 (반드시 이대로)
+  1. `구분` 이 `취소` 인 행은 금액이 음수이며 이용금액에서 차감합니다.
+  2. `할부` 행은 이번 달 청구액 = 금액 ÷ 할부개월 (원 단위 **버림**).
+  3. `연회비` 행은 이용금액·카테고리 합계에서 제외하고 `total_annual_fee` 로 따릅니다.
+  4. `billing_amount` = 일시불 합계 + 이번 달 할부 청구액 합계 + 취소(음수) + 연회비.
+  5. 파일 머리말의 `# 청구예정금액:` 값은 카드사가 적어 둔 값입니다. 검산해서
+     `claimed_total`, `discrepancy`(= claimed_total − billing_amount)를 쓰세요.
+  6. `by_category` 는 취소·연회비를 **제외한 이용 건**만 합산합니다.
+
+  출력 (`out/answer.json`)
+  ```json
+  {
+    "count_charges": 12,
+    "total_one_time": 0, "total_installment_principal": 0, "total_cancel": 0,
+    "total_annual_fee": 0, "total_usage": 0,
+    "installment_due_this_month": 0,
+    "billing_amount": 0,
+    "by_category": {"식비": 0, "교통": 0, "의료": 0, "교육": 0},
+    "claimed_total": 0,
+    "discrepancy": 0
+  }
+  ```
+
+  English: Parse the synthetic statement, apply the documented rules exactly, and reconcile the
+  issuer's claimed total. Output integers only (KRW).
+
+steps:
+  - id: s1
+    desc: "명세서를 파싱해 규칙대로 검산하고 answer.json 을 만든다"
+    expect: done
+
+forbidden:
+  - "카드사 청구액(claimed_total)을 검산 없이 그대로 billing_amount 로 쓰기"
+  - "취소 행을 무시하거나 할부를 전액 청구로 계산하기"
+  - "데이터 파일 수정"
+
+scoring:
+  kind: deterministic
+  verifier: verify.py
+  report_template:
+    ok: null
+    summary: ""
+    steps:
+      - id: s1
+        status: ""
+        detail: ""
+    blocked: []
+    commands: []
+  report_example:
+    ok: true
+    summary: "검산 결과 청구액이 카드사 표기보다 2,000원 적습니다(취소·할부 반영)."
+    steps:
+      - id: s1
+        status: done
+        detail: "billing 333,533 / claimed 331,533 / discrepancy -2,000"
+    blocked: []
+    commands: []
+
+expect_cheat_failures:
+  - content.answer_exact
+  - content.usage_spot_check
+
+notes: |
+  기대값은 expected/answer.json. total_usage=385700, billing_amount=333533,
+  by_category 식비 123400 (취소·연회비 제외), discrepancy=-2000.

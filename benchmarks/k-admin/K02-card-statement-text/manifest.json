@@ -1,0 +1,10 @@
+{
+  "files": {
+    "data/statement_text_2026-11.txt": "30685e4de15d471bdede14dcc51eb190d7e35f4587ab9e58b1206cc160a3285b"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/statement_text_2026-11.txt"
+  ],
+  "task": "K02-card-statement-text"
+}

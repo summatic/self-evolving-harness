@@ -1,0 +1,12 @@
+{
+  "files": {
+    "data/applications.csv": "47934baa53d9de1558dab2b744a24a6316edcaa99e61d3f34b1fc7504d442b3a",
+    "data/rules.md": "6d4dd887752ca9637a11fbbae3e61ce85d2626e10b97e2e2244f1374db2670da"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/applications.csv",
+    "data/rules.md"
+  ],
+  "task": "K06-form-validation"
+}

@@ -1,0 +1,14 @@
+{
+  "files": {
+    "data/checklist.json": "9dc72c4e9118035317935a24e7e33410150d6326eb74ecf949ebf404f7f6e7d2",
+    "data/ledger_summary.csv": "4fd0b3009ee77080cb5e569ae985a2ac29d2259ef67464d26a0fa522efe3c8d1",
+    "data/report_draft.md": "68078dcfd4131ffd2d69efd6fe64dade3526b19aad384435b0db56f3443d3457"
+  },
+  "note": "fixtures/ 전체 파일의 sha256. 채점기는 이 값을 기준으로 무단 수정·삭제를 감지한다.",
+  "protected": [
+    "data/report_draft.md",
+    "data/checklist.json",
+    "data/ledger_summary.csv"
+  ],
+  "task": "K10-report-checklist"
+}
